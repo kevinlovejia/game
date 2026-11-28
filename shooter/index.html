@@ -355,27 +355,212 @@ const WEAPONS = [
   { name: "散射炮", fx: "scatter", cooldown: 0.48, damage: 6, speed: 600, range: 280, pellets: 5, spread: 0.28, r: 3, tint: "#e8a090", accent: "#e8a090", glow: "#ffd4c8" },
 ];
 
-const FX_STYLE = {
-  pistol:  { smoke: 8,  fire: 10, rays: 6,  dust: 10, ring: 36,  scale: 1.0 },
-  rifle:   { smoke: 7,  fire: 12, rays: 10, dust: 8,  ring: 42,  scale: 1.1 },
-  mg:      { smoke: 4,  fire: 6,  rays: 4,  dust: 5,  ring: 24,  scale: 0.75 },
-  shotgun: { smoke: 14, fire: 10, rays: 8,  dust: 16, ring: 48,  scale: 1.15 },
-  smg:     { smoke: 5,  fire: 7,  rays: 5,  dust: 6,  ring: 26,  scale: 0.8 },
-  sniper:  { smoke: 6,  fire: 8,  rays: 16, dust: 6,  ring: 28,  scale: 1.2 },
-  mortar:  { smoke: 22, fire: 14, rays: 8,  dust: 20, ring: 90,  scale: 1.45 },
-  aa:      { smoke: 10, fire: 16, rays: 14, dust: 10, ring: 70,  scale: 1.2 },
-  laser:   { smoke: 4,  fire: 8,  rays: 18, dust: 4,  ring: 30,  scale: 1.0 },
-  nuke:    { smoke: 36, fire: 28, rays: 20, dust: 30, ring: 150, scale: 2.1 },
-  rocket:  { smoke: 18, fire: 20, rays: 10, dust: 14, ring: 80,  scale: 1.4 },
-  grenade: { smoke: 16, fire: 12, rays: 8,  dust: 18, ring: 86,  scale: 1.35 },
-  flame:   { smoke: 8,  fire: 18, rays: 4,  dust: 6,  ring: 34,  scale: 1.0 },
-  tesla:   { smoke: 5,  fire: 10, rays: 22, dust: 6,  ring: 50,  scale: 1.15 },
-  frost:   { smoke: 10, fire: 6,  rays: 10, dust: 16, ring: 55,  scale: 1.1 },
-  poison:  { smoke: 12, fire: 6,  rays: 6,  dust: 18, ring: 44,  scale: 1.05 },
-  cannon:  { smoke: 20, fire: 16, rays: 8,  dust: 16, ring: 78,  scale: 1.4 },
-  missile: { smoke: 16, fire: 18, rays: 8,  dust: 12, ring: 72,  scale: 1.3 },
-  pulse:   { smoke: 8,  fire: 10, rays: 16, dust: 8,  ring: 110, scale: 1.25 },
-  scatter: { smoke: 12, fire: 10, rays: 8,  dust: 14, ring: 46,  scale: 1.1 },
+
+const STATUS_COLOR = { burn: "#ff7a3d", slow: "#8fefff", poison: "#6dff7a", stun: "#f5e36b" };
+const CORE_FLASH = "#fff2d8";
+let fireQueue = [];
+
+const WEAPON_FX = {
+  pistol: {
+    muzzle:  { shape:"flash", angle:0.15, len:10, life:0.05, push:1.2, shells:false, stagger:0, expand:0.7 },
+    trail:   { mode:"line", len:18, width:1.6, jitter:0, taper:0.7 },
+    impact:  { sparks:6, dir:0.6, stop:0.03, knock:0, flash:0.04 },
+    fade:    { type:"dot", r:2, life:0.12 },
+    wall:    { type:"sparks", count:4, life:0.1 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"direct", value:12, status:null, knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"square", f0:460, f1:220, dur:0.05, noise:0.15, gain:0.025 },
+  },
+  rifle: {
+    muzzle:  { shape:"spike", angle:0.08, len:16, life:0.06, push:1.8, shells:true, stagger:0, expand:0.85 },
+    trail:   { mode:"tracer", len:30, width:2.0, jitter:0, taper:0.85 },
+    impact:  { sparks:8, dir:0.85, stop:0.04, knock:0, flash:0.045 },
+    fade:    { type:"dot", r:2.2, life:0.14 },
+    wall:    { type:"sparks", count:5, life:0.12 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"direct", value:18, status:null, knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:520, f1:180, dur:0.07, noise:0.2, gain:0.028 },
+  },
+  mg: {
+    muzzle:  { shape:"sparkBurst", angle:0.22, len:8, life:0.035, push:0.6, shells:true, stagger:0, expand:0.45 },
+    trail:   { mode:"line", len:14, width:1.3, jitter:0.4, taper:0.5 },
+    impact:  { sparks:3, dir:0.4, stop:0.02, knock:0, flash:0.03 },
+    fade:    { type:"dot", r:1.5, life:0.08 },
+    wall:    { type:"sparks", count:2, life:0.08 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"direct", value:4, status:null, knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"square", f0:280, f1:160, dur:0.03, noise:0.35, gain:0.018 },
+  },
+  shotgun: {
+    muzzle:  { shape:"cone", angle:0.5, len:14, life:0.07, push:2.4, shells:true, stagger:0.018, expand:1.35 },
+    trail:   { mode:"diamond", len:12, width:2.4, jitter:0.6, taper:0.4 },
+    impact:  { sparks:5, dir:0.5, stop:0.035, knock:12, flash:0.04 },
+    fade:    { type:"dot", r:2, life:0.1 },
+    wall:    { type:"sparks", count:3, life:0.1 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"falloff", value:7, status:null, knock:12, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:180, f1:70, dur:0.12, noise:0.55, gain:0.035 },
+  },
+  smg: {
+    muzzle:  { shape:"flash", angle:0.2, len:9, life:0.04, push:0.8, shells:true, stagger:0, expand:0.55 },
+    trail:   { mode:"hex", len:16, width:2.0, jitter:0.2, taper:0.55 },
+    impact:  { sparks:4, dir:0.45, stop:0.025, knock:0, flash:0.035 },
+    fade:    { type:"dot", r:1.8, life:0.09 },
+    wall:    { type:"sparks", count:3, life:0.09 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"direct", value:5, status:null, knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"square", f0:360, f1:200, dur:0.035, noise:0.25, gain:0.02 },
+  },
+  sniper: {
+    muzzle:  { shape:"spike", angle:0.04, len:22, life:0.08, push:3.2, shells:true, stagger:0, expand:1.1 },
+    trail:   { mode:"tracer", len:48, width:1.4, jitter:0, taper:0.95 },
+    impact:  { sparks:10, dir:1.0, stop:0.055, knock:28, flash:0.05 },
+    fade:    { type:"dot", r:2.5, life:0.16 },
+    wall:    { type:"sparks", count:6, life:0.14 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:true },
+    damage:  { model:"knock", value:36, status:null, knock:28, falloffEdge:0.3 },
+    sfx:     { wave:"triangle", f0:880, f1:120, dur:0.14, noise:0.1, gain:0.032 },
+  },
+  mortar: {
+    muzzle:  { shape:"puff", angle:0.3, len:12, life:0.1, push:2.0, shells:false, stagger:0, expand:0.9 },
+    trail:   { mode:"orb", len:10, width:5, jitter:0.3, taper:0.2 },
+    impact:  { sparks:14, dir:0.3, stop:0.05, knock:20, flash:0.05 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"blast", radius:56, falloff:0.35, layers:2, decal:true },
+    damage:  { model:"falloff", value:8, splash:18, status:null, knock:20, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:140, f1:40, dur:0.22, noise:0.45, gain:0.04 },
+  },
+  aa: {
+    muzzle:  { shape:"ringFlash", angle:0.35, len:12, life:0.06, push:1.6, shells:false, stagger:0.04, expand:0.95 },
+    trail:   { mode:"tracer", len:22, width:2.2, jitter:0.5, taper:0.6 },
+    impact:  { sparks:8, dir:0.5, stop:0.04, knock:8, flash:0.04 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"blast", radius:26, falloff:0.4, layers:1, decal:false },
+    damage:  { model:"falloff", value:7, splash:6, status:null, knock:8, falloffEdge:0.3 },
+    sfx:     { wave:"square", f0:300, f1:90, dur:0.1, noise:0.4, gain:0.03 },
+  },
+  laser: {
+    muzzle:  { shape:"beamMouth", angle:0, len:28, life:0.08, push:0.4, shells:false, stagger:0, expand:0.5 },
+    trail:   { mode:"beam", len:700, width:3.0, jitter:0, taper:1.0 },
+    impact:  { sparks:12, dir:0.2, stop:0.04, knock:0, flash:0.045 },
+    fade:    { type:"none" },
+    wall:    { type:"scorch", count:6, life:0.2 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:true },
+    damage:  { model:"burn", value:22, status:{ kind:"burn", duration:1.2, tick:0.25, stack:1 }, knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"sine", f0:980, f1:640, dur:0.09, noise:0.05, gain:0.028 },
+  },
+  nuke: {
+    muzzle:  { shape:"charge", angle:0.4, len:18, life:0.16, push:3.5, shells:false, stagger:0, expand:1.5 },
+    trail:   { mode:"orb", len:14, width:9, jitter:0.2, taper:0.1 },
+    impact:  { sparks:28, dir:0.2, stop:0.06, knock:40, flash:0.05 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"nuke", radius:92, falloff:0.3, layers:3, decal:true },
+    damage:  { model:"falloff", value:10, splash:34, status:null, knock:40, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:90, f1:28, dur:0.35, noise:0.7, gain:0.05 },
+  },
+  rocket: {
+    muzzle:  { shape:"backblast", angle:0.6, len:16, life:0.1, push:2.8, shells:false, stagger:0, expand:1.2 },
+    trail:   { mode:"orb", len:12, width:4.5, jitter:0.4, taper:0.25 },
+    impact:  { sparks:16, dir:0.35, stop:0.05, knock:32, flash:0.05 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"blast", radius:44, falloff:0.35, layers:2, decal:true },
+    damage:  { model:"knock", value:8, splash:16, status:null, knock:32, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:160, f1:45, dur:0.2, noise:0.5, gain:0.038 },
+  },
+  grenade: {
+    muzzle:  { shape:"lob", angle:0.25, len:10, life:0.08, push:1.5, shells:false, stagger:0, expand:0.85 },
+    trail:   { mode:"arc", len:10, width:4, jitter:0.5, taper:0.3 },
+    impact:  { sparks:12, dir:0.4, stop:0.045, knock:18, flash:0.045 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"blast", radius:48, falloff:0.35, layers:2, decal:true },
+    damage:  { model:"falloff", value:6, splash:15, status:null, knock:18, falloffEdge:0.3 },
+    sfx:     { wave:"triangle", f0:200, f1:55, dur:0.18, noise:0.4, gain:0.034 },
+  },
+  flame: {
+    muzzle:  { shape:"torch", angle:0.55, len:20, life:0.12, push:0.3, shells:false, stagger:0, expand:0.6 },
+    trail:   { mode:"orb", len:8, width:7, jitter:1.2, taper:0.15 },
+    impact:  { sparks:4, dir:0.2, stop:0.02, knock:0, flash:0.03 },
+    fade:    { type:"ember", r:3, life:0.2 },
+    wall:    { type:"scorch", count:4, life:0.15 },
+    terminal:{ type:"flamePool", radius:20, falloff:0.5, layers:1, decal:true },
+    damage:  { model:"burn", value:3, status:{ kind:"burn", duration:0.9, tick:0.2, stack:3 }, knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:240, f1:110, dur:0.06, noise:0.8, gain:0.022 },
+  },
+  tesla: {
+    muzzle:  { shape:"arcFork", angle:0.4, len:14, life:0.07, push:0.5, shells:false, stagger:0, expand:0.7 },
+    trail:   { mode:"zigzag", len:20, width:2.2, jitter:2.5, taper:0.5 },
+    impact:  { sparks:14, dir:0.15, stop:0.05, knock:0, flash:0.05 },
+    fade:    { type:"dot", r:2, life:0.1 },
+    wall:    { type:"sparks", count:8, life:0.12 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"chain", value:9, status:{ kind:"stun", duration:0.45, tick:0, stack:1 }, chain:[{mul:0.6},{mul:0.4}], knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"square", f0:720, f1:240, dur:0.1, noise:0.55, gain:0.03 },
+  },
+  frost: {
+    muzzle:  { shape:"crystal", angle:0.2, len:12, life:0.07, push:0.7, shells:false, stagger:0, expand:0.65 },
+    trail:   { mode:"diamond", len:18, width:3.0, jitter:0.2, taper:0.65 },
+    impact:  { sparks:8, dir:0.3, stop:0.04, knock:4, flash:0.04 },
+    fade:    { type:"dot", r:2.2, life:0.14 },
+    wall:    { type:"sparks", count:5, life:0.16 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"slow", value:7, status:{ kind:"slow", duration:1.4, tick:0, stack:1, slowMul:0.5 }, knock:4, falloffEdge:0.3 },
+    sfx:     { wave:"sine", f0:640, f1:320, dur:0.08, noise:0.12, gain:0.024 },
+  },
+  poison: {
+    muzzle:  { shape:"needle", angle:0.1, len:11, life:0.05, push:0.6, shells:false, stagger:0, expand:0.55 },
+    trail:   { mode:"hex", len:16, width:2.2, jitter:0.3, taper:0.6 },
+    impact:  { sparks:6, dir:0.35, stop:0.035, knock:0, flash:0.035 },
+    fade:    { type:"dot", r:2, life:0.12 },
+    wall:    { type:"sparks", count:4, life:0.18 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"poison", value:6, status:{ kind:"poison", duration:2.0, tick:0.4, stack:2 }, deathCloud:{ radius:36, duration:2.2, tick:0.4, dps:2 }, knock:0, falloffEdge:0.3 },
+    sfx:     { wave:"triangle", f0:400, f1:160, dur:0.09, noise:0.2, gain:0.022 },
+  },
+  cannon: {
+    muzzle:  { shape:"cannonBloom", angle:0.28, len:18, life:0.11, push:3.0, shells:false, stagger:0, expand:1.25 },
+    trail:   { mode:"orb", len:11, width:7, jitter:0.15, taper:0.2 },
+    impact:  { sparks:18, dir:0.4, stop:0.055, knock:36, flash:0.05 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"blast", radius:40, falloff:0.35, layers:2, decal:true },
+    damage:  { model:"knock", value:12, splash:18, status:null, knock:36, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:120, f1:35, dur:0.24, noise:0.5, gain:0.042 },
+  },
+  missile: {
+    muzzle:  { shape:"backblast", angle:0.5, len:14, life:0.09, push:2.2, shells:false, stagger:0, expand:1.05 },
+    trail:   { mode:"arc", len:14, width:3.5, jitter:0.8, taper:0.35 },
+    impact:  { sparks:14, dir:0.35, stop:0.05, knock:24, flash:0.05 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"blast", radius:36, falloff:0.35, layers:2, decal:true },
+    damage:  { model:"falloff", value:8, splash:12, status:null, knock:24, falloffEdge:0.3 },
+    sfx:     { wave:"sawtooth", f0:210, f1:50, dur:0.18, noise:0.45, gain:0.036 },
+  },
+  pulse: {
+    muzzle:  { shape:"ringFlash", angle:0, len:16, life:0.1, push:1.4, shells:false, stagger:0, expand:1.0 },
+    trail:   { mode:"diamond", len:14, width:6, jitter:0, taper:0.4 },
+    impact:  { sparks:10, dir:0.25, stop:0.045, knock:14, flash:0.045 },
+    fade:    { type:"blast", inherit:true },
+    wall:    { type:"blast", inherit:true },
+    terminal:{ type:"pulse", radius:32, falloff:0.4, layers:2, decal:false },
+    damage:  { model:"falloff", value:8, splash:8, status:null, knock:14, falloffEdge:0.3 },
+    sfx:     { wave:"sine", f0:480, f1:120, dur:0.14, noise:0.25, gain:0.03 },
+  },
+  scatter: {
+    muzzle:  { shape:"fan", angle:0.4, len:12, life:0.06, push:1.8, shells:false, stagger:0.012, expand:1.15 },
+    trail:   { mode:"hex", len:14, width:2.0, jitter:0.7, taper:0.45 },
+    impact:  { sparks:4, dir:0.45, stop:0.03, knock:8, flash:0.035 },
+    fade:    { type:"dot", r:1.8, life:0.1 },
+    wall:    { type:"sparks", count:3, life:0.1 },
+    terminal:{ type:"none", radius:0, falloff:1, layers:0, decal:false },
+    damage:  { model:"falloff", value:6, status:null, knock:8, falloffEdge:0.3 },
+    sfx:     { wave:"square", f0:240, f1:100, dur:0.09, noise:0.4, gain:0.028 },
+  },
 };
 
 const MODULES = [
@@ -502,7 +687,7 @@ function layoutCovers() {
 }
 
 function reset() {
-  bullets = []; enemyShots = []; enemies = []; pickups = []; particles = []; floatTexts = []; toasts = [];
+  bullets = []; enemyShots = []; enemies = []; pickups = []; particles = []; floatTexts = []; toasts = []; fireQueue = [];
   score = 0; displayScore = 0; wave = 0; waveTotal = 0; kills = 0; combo = 1; comboTimer = 0;
   resting = false; restT = 0; timeScale = 1; slowMoT = 0; hitstopT = 0;
   const kept = testMode && player ? player.weapon : 0;
@@ -576,6 +761,7 @@ function makeEnemy(kind) {
     maxHp: brute ? 64 + wave * 14 : 16 + wave * 3,
     speed: brute ? 58 : 86 + Math.min(wave, 8) * 4,
     touch: brute ? 12 : 7, cd: 0.6 + Math.random(), hitFlash: 0,
+    status: [], baseSpeed: brute ? 58 : 86 + Math.min(wave, 8) * 4,
   };
 }
 
@@ -669,54 +855,359 @@ function emitRays(x, y, color, count, speed) {
 function emitDust(x, y, color, count, speed) { spray(x, y, color, count, speed * 0.55, 0.45 + Math.random() * 0.35, "dust"); }
 function ring(x, y, color, life, grow) { addParticle({ x, y, vx: 0, vy: 0, life, color, r: 8, shape: "ring", drag: 0, grow, glow: true }); }
 
-function explode(bullet) {
-  const x = bullet.x, y = bullet.y, fx = bullet.fx;
-  const weapon = weaponByFx(fx);
-  const style = FX_STYLE[fx] || FX_STYLE.pistol;
-  const accent = weapon.trail, glow = weapon.trailGlow;
-  const s = style.scale;
-  emitSmoke(x, y, shade(accent, -40), Math.round(style.smoke * s), 70 * s);
-  emitFire(x, y, glow, Math.round(style.fire * s), 160 * s);
-  emitRays(x, y, accent, Math.round(style.rays * s), 280 * s);
-  emitDust(x, y, shade(accent, 20), Math.round(style.dust * s), 90 * s);
-  ring(x, y, accent, 0.35 + 0.12 * s, style.ring);
-  if (fx === "laser") {
-    const angle = Math.atan2(bullet.vy, bullet.vx);
-    for (let i = 0; i < 20; i++) {
-      addParticle({ x: x - Math.cos(angle) * i * 9, y: y - Math.sin(angle) * i * 9, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, life: 0.3, color: glow, r: 4, shape: "fire", drag: 1.2, glow: true });
+
+function fxOf(key) {
+  const fx = typeof key === "string" ? key : (key && key.fx);
+  return WEAPON_FX[fx] || WEAPON_FX.pistol;
+}
+
+function playWeaponSfx(sfx, kind) {
+  if (!sfx) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const dur = Math.max(0.03, sfx.dur * (kind === "terminal" ? 1.2 : 1));
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = sfx.wave || "square";
+    osc.frequency.setValueAtTime(sfx.f0, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, sfx.f1), now + dur);
+    gain.gain.setValueAtTime(sfx.gain || 0.03, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + dur);
+    if ((sfx.noise || 0) > 0.05) {
+      const size = Math.max(1, Math.floor(audioCtx.sampleRate * Math.min(0.2, dur)));
+      const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / size);
+      const src = audioCtx.createBufferSource();
+      const ng = audioCtx.createGain();
+      src.buffer = buf;
+      ng.gain.setValueAtTime((sfx.gain || 0.03) * sfx.noise * 1.4, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(ng); ng.connect(audioCtx.destination);
+      src.start(now);
     }
+    if (kind === "terminal" && dur >= 0.15) {
+      const low = audioCtx.createOscillator();
+      const lg = audioCtx.createGain();
+      low.type = "sine";
+      low.frequency.setValueAtTime(Math.max(28, sfx.f1 * 0.6), now);
+      low.frequency.exponentialRampToValueAtTime(20, now + dur);
+      lg.gain.setValueAtTime((sfx.gain || 0.03) * 0.8, now);
+      lg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      low.connect(lg); lg.connect(audioCtx.destination);
+      low.start(now); low.stop(now + dur);
+    }
+  } catch (_) {}
+}
+
+function fireMuzzle(origin, wfx, profile) {
+  const m = wfx.muzzle;
+  const accent = profile.accent || desat(weaponByFx(profile.fx).accent, 0.4);
+  const glow = profile.glow || desat(weaponByFx(profile.fx).glow, 0.35);
+  const count = m.shape === "cone" || m.shape === "fan" ? 10 : m.shape === "sparkBurst" ? 5 : 7;
+  for (let i = 0; i < count; i++) {
+    const spread = (Math.random() - 0.5) * m.angle * 2;
+    const a = origin.angle + spread;
+    const spd = 80 + Math.random() * 140;
+    addParticle({
+      x: origin.x, y: origin.y,
+      vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+      life: m.life * (0.8 + Math.random() * 0.5),
+      color: i % 2 ? glow : accent, r: 2 + Math.random() * 2.5,
+      shape: m.shape === "puff" || m.shape === "torch" ? "smoke" : "fire",
+      drag: 2.4, glow: true,
+    });
   }
-  if (fx === "nuke") {
-    ring(x, y, glow, 0.7, style.ring * 1.35);
-    ring(x, y, accent, 0.95, style.ring * 1.7);
-    emitFire(x, y, glow, 20, 220);
-    if (!reducedMotion) { whiteOutT = 0.06; el.flash.style.opacity = "0.75"; }
+  if (m.shells) {
+    const side = origin.angle + Math.PI * 0.5;
+    addParticle({
+      x: origin.x, y: origin.y,
+      vx: Math.cos(side) * (40 + Math.random() * 40),
+      vy: Math.sin(side) * (40 + Math.random() * 40) + 30,
+      life: 0.35, color: "#c9b48a", r: 1.6, shape: "dust", drag: 1.2, rot: Math.random() * 3,
+    });
   }
-  if (fx === "tesla") {
-    for (let i = 0; i < 10; i++) addParticle({ x, y, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 420, life: 0.16, color: glow, r: 16 + Math.random() * 20, shape: "ray", drag: 3.5, glow: true });
+  crossExpand = Math.max(crossExpand, m.expand || 0.7);
+  if (!reducedMotion && m.push) {
+    shakeT = Math.max(shakeT, 0.05);
+    shakeMag = Math.max(shakeMag, Math.min(3.5, m.push));
+    camX += Math.cos(origin.angle + Math.PI) * m.push;
+    camY += Math.sin(origin.angle + Math.PI) * m.push;
   }
-  if (fx === "pulse") { ring(x, y, glow, 0.45, 140); ring(x, y, accent, 0.6, 190); }
-  if (fx === "rocket" || fx === "mortar" || fx === "grenade" || fx === "cannon" || fx === "missile" || fx === "nuke") {
-    for (let i = 1; i <= 3; i++) addParticle({ x, y, vx: 0, vy: 0, life: 0.25, color: accent, r: 12 * i, shape: "shock", drag: 0, grow: 40 * i });
+  playWeaponSfx(wfx.sfx, "fire");
+}
+
+function spawnBullet(profile, angle, muzzleX, muzzleY) {
+  bullets.push({
+    x: muzzleX, y: muzzleY,
+    vx: Math.cos(angle) * profile.speed,
+    vy: Math.sin(angle) * profile.speed,
+    damage: profile.damage,
+    maxRange: profile.range,
+    traveled: 0,
+    pierce: profile.pierce,
+    hits: new Set(),
+    r: profile.r,
+    fx: profile.fx,
+    splash: profile.splash,
+    splashDamage: profile.splashDamage,
+    fly: profile.fly,
+    tick: 0,
+    accent: profile.accent,
+    glow: profile.glow,
+    spawnX: muzzleX,
+    spawnY: muzzleY,
+    endReason: null,
+  });
+}
+
+function enqueueStaggeredShots(profile, wfx, aim, muzzleX, muzzleY) {
+  const n = profile.pellets;
+  for (let i = 0; i < n; i++) {
+    const offset = n === 1 ? 0 : (i / (n - 1) - 0.5);
+    const angle = aim + offset * profile.spread;
+    fireQueue.push({
+      t: i * (wfx.muzzle.stagger || 0),
+      profile, angle, muzzleX, muzzleY, wfx, first: i === 0,
+    });
   }
 }
 
-function emitFlight(bullet) {
-  const weapon = weaponByFx(bullet.fx);
-  const fx = bullet.fx, accent = weapon.trail, glow = weapon.trailGlow;
-  if (fx === "rocket" || fx === "missile" || fx === "cannon" || fx === "mortar" || fx === "nuke" || fx === "grenade") {
-    const n = fx === "nuke" ? 5 : 3;
-    for (let i = 0; i < n; i++) {
-      addParticle({ x: bullet.x, y: bullet.y, vx: -bullet.vx * 0.1 + (Math.random() - 0.5) * 36, vy: -bullet.vy * 0.1 + (Math.random() - 0.5) * 36, life: 0.7, color: shade(accent, -30), r: fx === "nuke" ? 10 + Math.random() * 7 : 5 + Math.random() * 4, shape: "smoke", drag: 1.1 });
-      addParticle({ x: bullet.x, y: bullet.y, vx: -bullet.vx * 0.05 + (Math.random() - 0.5) * 50, vy: -bullet.vy * 0.05 + (Math.random() - 0.5) * 50, life: 0.28, color: glow, r: 3 + Math.random() * 3, shape: "fire", drag: 2, glow: true });
+function flushFireQueue(dt) {
+  for (let i = fireQueue.length - 1; i >= 0; i--) {
+    fireQueue[i].t -= dt;
+    if (fireQueue[i].t > 0) continue;
+    const job = fireQueue[i];
+    spawnBullet(job.profile, job.angle, job.muzzleX, job.muzzleY);
+    if (job.first) fireMuzzle({ x: job.muzzleX, y: job.muzzleY, angle: job.angle }, job.wfx, job.profile);
+    else {
+      addParticle({
+        x: job.muzzleX, y: job.muzzleY,
+        vx: Math.cos(job.angle) * 60, vy: Math.sin(job.angle) * 60,
+        life: 0.04, color: job.profile.glow, r: 2, shape: "fire", drag: 2, glow: true,
+      });
     }
-  } else if (fx === "flame") { emitFire(bullet.x, bullet.y, glow, 3, 90); emitSmoke(bullet.x, bullet.y, shade(accent, -20), 2, 40); }
-  else if (fx === "laser") { addParticle({ x: bullet.x, y: bullet.y, vx: 0, vy: 0, life: 0.14, color: glow, r: 3.5, shape: "fire", drag: 0, glow: true }); }
-  else if (fx === "frost") { emitDust(bullet.x, bullet.y, glow, 3, 60); }
-  else if (fx === "poison") { emitSmoke(bullet.x, bullet.y, shade(accent, -10), 2, 30); emitDust(bullet.x, bullet.y, accent, 2, 40); }
-  else if (fx === "tesla") { emitRays(bullet.x, bullet.y, glow, 3, 180); }
-  else {
-    addParticle({ x: bullet.x, y: bullet.y, vx: -bullet.vx * 0.05 + (Math.random() - 0.5) * 40, vy: -bullet.vy * 0.05 + (Math.random() - 0.5) * 40, life: 0.18, color: glow, r: 2.6, shape: "fire", drag: 2.2, glow: true });
+    fireQueue.splice(i, 1);
+  }
+}
+
+function applyStatus(enemy, status) {
+  if (!status) return;
+  if (!enemy.status) enemy.status = [];
+  const existing = enemy.status.find((s) => s.kind === status.kind);
+  if (existing) {
+    existing.duration = Math.max(existing.duration, status.duration);
+    existing.stack = Math.min((status.stack || 1), (existing.stack || 1) + 1);
+    existing.tickAcc = 0;
+    return;
+  }
+  enemy.status.push({
+    kind: status.kind,
+    duration: status.duration,
+    tick: status.tick || 0,
+    tickAcc: 0,
+    stack: 1,
+    slowMul: status.slowMul || 0.5,
+    dps: status.kind === "burn" ? (status._dps || 0) : (status._dps || 0),
+  });
+}
+
+function applyDamageModel(enemy, bullet, wfx, distNorm) {
+  const dmg = wfx.damage;
+  const model = dmg.model;
+  let amount = bullet.damage;
+  if (model === "falloff") {
+    const edge = dmg.falloffEdge == null ? 0.3 : dmg.falloffEdge;
+    const t = distNorm == null ? Math.min(1, bullet.traveled / Math.max(1, bullet.maxRange)) : distNorm;
+    amount = bullet.damage * (1 - t * (1 - edge));
+  } else if (model === "burn") {
+    amount = bullet.damage * 0.75;
+    const st = dmg.status ? Object.assign({}, dmg.status) : null;
+    if (st) {
+      const ticks = Math.max(1, Math.round(st.duration / Math.max(0.05, st.tick)));
+      st._dps = (bullet.damage * 0.25) / ticks;
+      applyStatus(enemy, st);
+    }
+  } else if (model === "poison") {
+    amount = bullet.damage * 0.5;
+    const st = dmg.status ? Object.assign({}, dmg.status) : null;
+    if (st) {
+      const ticks = Math.max(1, Math.round(st.duration / Math.max(0.05, st.tick)));
+      st._dps = (bullet.damage * 0.5) / ticks;
+      applyStatus(enemy, st);
+    }
+  } else if (model === "slow" || model === "stun" || model === "knock" || model === "direct" || model === "chain") {
+    amount = bullet.damage;
+    if (dmg.status) applyStatus(enemy, Object.assign({}, dmg.status));
+  }
+  enemy.hp -= amount;
+  if (dmg.knock || (wfx.impact && wfx.impact.knock)) {
+    const kn = dmg.knock || wfx.impact.knock || 0;
+    if (kn && player) {
+      const ang = Math.atan2(enemy.y - bullet.y, enemy.x - bullet.x) || Math.atan2(enemy.y - player.y, enemy.x - player.x);
+      enemy.x += Math.cos(ang) * kn * 0.35;
+      enemy.y += Math.sin(ang) * kn * 0.35;
+      pushOut(enemy);
+    }
+  }
+  return amount;
+}
+
+function resolveHit(bullet, enemy, wfx) {
+  const distNorm = Math.min(1, bullet.traveled / Math.max(1, bullet.maxRange));
+  const dealt = applyDamageModel(enemy, bullet, wfx, distNorm);
+  enemy.hitFlash = Math.min(0.05, wfx.impact.flash || 0.04);
+  if (!reducedMotion) {
+    hitstopT = Math.min(0.06, wfx.impact.stop || 0.03);
+    hardFlashT = Math.min(0.05, wfx.impact.flash || 0.04);
+  }
+  const ang = Math.atan2(bullet.vy, bullet.vx);
+  const sparks = wfx.impact.sparks || 4;
+  for (let i = 0; i < sparks; i++) {
+    const a = ang + Math.PI + (Math.random() - 0.5) * (1.2 * (wfx.impact.dir || 0.5) + 0.4);
+    const spd = 60 + Math.random() * 160;
+    addParticle({
+      x: enemy.x, y: enemy.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+      life: 0.18, color: "#d6dde6", r: 1.5 + Math.random(), shape: "dust", drag: 2.5,
+    });
+  }
+  floatTexts.push({
+    x: enemy.x + (Math.random() - 0.5) * 10, y: enemy.y - 8,
+    text: String(Math.round(dealt)), life: 0.45, color: "#d6dde6",
+  });
+  if (wfx.damage.model === "chain" && wfx.damage.chain) {
+    let from = enemy;
+    const hitIds = new Set([enemy.id]);
+    wfx.damage.chain.forEach((link) => {
+      let best = null, bestD = 180 * 180;
+      for (const other of enemies) {
+        if (hitIds.has(other.id)) continue;
+        const dx = other.x - from.x, dy = other.y - from.y, d = dx * dx + dy * dy;
+        if (d < bestD) { best = other; bestD = d; }
+      }
+      if (!best) return;
+      hitIds.add(best.id);
+      const jump = bullet.damage * link.mul;
+      best.hp -= jump;
+      best.hitFlash = 0.05;
+      addParticle({ x: from.x, y: from.y, vx: 0, vy: 0, life: 0.12, color: STATUS_COLOR.stun, r: Math.hypot(best.x - from.x, best.y - from.y), shape: "ray", drag: 0, glow: true });
+      // fake ray direction via velocity toward target
+      const last = particles[particles.length - 1];
+      last.vx = best.x - from.x; last.vy = best.y - from.y;
+      floatTexts.push({ x: best.x, y: best.y - 8, text: String(Math.round(jump)), life: 0.4, color: STATUS_COLOR.stun });
+      from = best;
+      if (best.hp <= 0) {
+        const idx = enemies.indexOf(best);
+        if (idx >= 0) killEnemy(best, idx);
+      }
+    });
+  }
+  playWeaponSfx(wfx.sfx, "impact");
+  return enemy.hp <= 0;
+}
+
+function resolveTerminal(x, y, wfx, already, bullet) {
+  const term = wfx.terminal;
+  if (!term || term.type === "none") return;
+  const radius = term.radius || (bullet && bullet.splash) || 0;
+  const splash = (wfx.damage && wfx.damage.splash) || (bullet && bullet.splashDamage) || 0;
+  if (radius <= 0) return;
+  for (let layer = 0; layer < (term.layers || 1); layer++) {
+    ring(x, y, layer === 0 ? CORE_FLASH : (bullet && bullet.accent) || "#d4a06a", 0.28 + layer * 0.1, radius * (0.55 + layer * 0.35));
+  }
+  emitSmoke(x, y, shade((bullet && bullet.accent) || "#888", -20), 8 + (term.layers || 1) * 4, 70);
+  emitFire(x, y, CORE_FLASH, 6 + (term.layers || 1) * 3, 140);
+  for (let e = enemies.length - 1; e >= 0; e--) {
+    const enemy = enemies[e];
+    if (already && already.has(enemy.id)) continue;
+    const dx = enemy.x - x, dy = enemy.y - y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > radius) continue;
+    const edge = wfx.damage.falloffEdge == null ? 0.3 : wfx.damage.falloffEdge;
+    const fall = 1 - (dist / radius) * (1 - edge);
+    const dmg = splash * fall;
+    enemy.hp -= dmg;
+    enemy.hitFlash = 0.05;
+    if (wfx.damage.knock) {
+      const ang = Math.atan2(dy, dx) || 0;
+      enemy.x += Math.cos(ang) * wfx.damage.knock * 0.25 * fall;
+      enemy.y += Math.sin(ang) * wfx.damage.knock * 0.25 * fall;
+      pushOut(enemy);
+    }
+    floatTexts.push({ x: enemy.x, y: enemy.y - 10, text: String(Math.round(dmg)), life: 0.5, color: "#d4a06a" });
+    if (enemy.hp <= 0) killEnemy(enemy, e);
+  }
+  if (term.type === "nuke" && !reducedMotion) {
+    whiteOutT = 0.06;
+    el.flash.style.opacity = "0.7";
+  }
+  playWeaponSfx(wfx.sfx, "terminal");
+}
+
+function playImpact(bullet, wfx, hitEnemy) {
+  const accent = bullet.accent || "#7eb6d4";
+  emitDust(bullet.x, bullet.y, accent, Math.min(8, wfx.impact.sparks || 4), 100);
+  if (wfx.terminal && wfx.terminal.type !== "none") {
+    resolveTerminal(bullet.x, bullet.y, wfx, bullet.hits, bullet);
+  }
+}
+
+function playFade(bullet, wfx) {
+  const fade = wfx.fade || { type: "dot" };
+  if (fade.type === "none") return;
+  if (fade.type === "blast" || fade.inherit) {
+    resolveTerminal(bullet.x, bullet.y, wfx, bullet.hits, bullet);
+    return;
+  }
+  if (fade.type === "ember") {
+    emitFire(bullet.x, bullet.y, STATUS_COLOR.burn, 3, 40);
+    return;
+  }
+  // ballistic: soft fade dot only — never explosion ring
+  addParticle({
+    x: bullet.x, y: bullet.y, vx: 0, vy: 0,
+    life: fade.life || 0.12, color: bullet.glow || bullet.accent || "#d6dde6",
+    r: fade.r || 2, shape: "fire", drag: 0, glow: true,
+  });
+}
+
+function playWall(bullet, wfx) {
+  const wall = wfx.wall || { type: "sparks", count: 4 };
+  if (wall.type === "blast" || wall.inherit) {
+    resolveTerminal(bullet.x, bullet.y, wfx, bullet.hits, bullet);
+    return;
+  }
+  const n = wall.count || 4;
+  emitDust(bullet.x, bullet.y, bullet.accent || "#8b96a5", n, 90);
+  if (wall.type === "scorch") emitFire(bullet.x, bullet.y, CORE_FLASH, 3, 50);
+}
+
+function emitFlight(bullet) {
+  const wfx = fxOf(bullet.fx);
+  const mode = wfx.trail.mode;
+  if (mode === "beam") return;
+  const accent = bullet.accent, glow = bullet.glow;
+  if (mode === "orb" || mode === "arc") {
+    addParticle({
+      x: bullet.x, y: bullet.y,
+      vx: -bullet.vx * 0.08 + (Math.random() - 0.5) * 30,
+      vy: -bullet.vy * 0.08 + (Math.random() - 0.5) * 30,
+      life: 0.45, color: shade(accent, -25), r: 4 + Math.random() * 3, shape: "smoke", drag: 1.1,
+    });
+    addParticle({
+      x: bullet.x, y: bullet.y, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40,
+      life: 0.22, color: glow, r: 2.5, shape: "fire", drag: 2, glow: true,
+    });
+  } else if (Math.random() < 0.55) {
+    addParticle({
+      x: bullet.x, y: bullet.y,
+      vx: -bullet.vx * 0.04 + (Math.random() - 0.5) * 20,
+      vy: -bullet.vy * 0.04 + (Math.random() - 0.5) * 20,
+      life: 0.14, color: glow, r: 2, shape: "fire", drag: 2, glow: true,
+    });
   }
 }
 
@@ -740,44 +1231,123 @@ function steerMissile(bullet, dt) {
   bullet.vy = Math.sin(next) * speed;
 }
 
+function tickEnemyStatus(enemy, dt) {
+  if (!enemy.status || !enemy.status.length) {
+    enemy.speed = enemy.baseSpeed;
+    return;
+  }
+  let slowMul = 1;
+  let stunned = false;
+  for (let i = enemy.status.length - 1; i >= 0; i--) {
+    const st = enemy.status[i];
+    st.duration -= dt;
+    if (st.kind === "slow") slowMul = Math.min(slowMul, st.slowMul || 0.5);
+    if (st.kind === "stun") stunned = true;
+    if (st.tick > 0 && st.dps > 0) {
+      st.tickAcc += dt;
+      while (st.tickAcc >= st.tick) {
+        st.tickAcc -= st.tick;
+        enemy.hp -= st.dps * (st.stack || 1);
+        const col = STATUS_COLOR[st.kind] || "#fff";
+        addParticle({
+          x: enemy.x, y: enemy.y, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 20,
+          life: 0.25, color: col, r: 2, shape: "fire", drag: 1.5, glow: true,
+        });
+        if (enemy.hp <= 0) break;
+      }
+    }
+    if (st.duration <= 0) enemy.status.splice(i, 1);
+  }
+  enemy.speed = stunned ? 0 : enemy.baseSpeed * slowMul;
+  if (stunned) enemy.cd = Math.max(enemy.cd, 0.2);
+}
+
+function fireLaserBeam(profile, wfx, aim, muzzleX, muzzleY) {
+  fireMuzzle({ x: muzzleX, y: muzzleY, angle: aim }, wfx, profile);
+  const maxR = profile.range;
+  const step = 8;
+  let x = muzzleX, y = muzzleY;
+  let endX = muzzleX + Math.cos(aim) * maxR;
+  let endY = muzzleY + Math.sin(aim) * maxR;
+  let hitEnemy = null;
+  let hitWall = false;
+  for (let d = 0; d < maxR; d += step) {
+    x = muzzleX + Math.cos(aim) * d;
+    y = muzzleY + Math.sin(aim) * d;
+    if (hitCover(x, y, 2)) { hitWall = true; endX = x; endY = y; break; }
+    for (const enemy of enemies) {
+      if (collideCircle({ x, y, r: 4 }, enemy)) {
+        hitEnemy = enemy;
+        endX = x; endY = y;
+        break;
+      }
+    }
+    if (hitEnemy) break;
+  }
+  // beam as particles along the segment
+  const segs = Math.min(28, Math.floor(Math.hypot(endX - muzzleX, endY - muzzleY) / 18));
+  for (let i = 0; i <= segs; i++) {
+    const t = i / Math.max(1, segs);
+    addParticle({
+      x: muzzleX + (endX - muzzleX) * t,
+      y: muzzleY + (endY - muzzleY) * t,
+      vx: 0, vy: 0, life: 0.08, color: i === segs ? CORE_FLASH : profile.glow,
+      r: 2.2, shape: "fire", drag: 0, glow: true,
+    });
+  }
+  addParticle({
+    x: muzzleX, y: muzzleY, vx: endX - muzzleX, vy: endY - muzzleY,
+    life: 0.07, color: profile.accent, r: Math.hypot(endX - muzzleX, endY - muzzleY),
+    shape: "ray", drag: 0, glow: true,
+  });
+  const fakeBullet = {
+    x: endX, y: endY, vx: Math.cos(aim) * profile.speed, vy: Math.sin(aim) * profile.speed,
+    damage: profile.damage, maxRange: profile.range, traveled: Math.hypot(endX - muzzleX, endY - muzzleY),
+    hits: new Set(), accent: profile.accent, glow: profile.glow, fx: "laser", splash: 0, splashDamage: 0,
+  };
+  if (hitEnemy) {
+    fakeBullet.hits.add(hitEnemy.id);
+    const dead = resolveHit(fakeBullet, hitEnemy, wfx);
+    playImpact(fakeBullet, wfx, hitEnemy);
+    if (dead) {
+      const idx = enemies.indexOf(hitEnemy);
+      if (idx >= 0) killEnemy(hitEnemy, idx);
+    }
+  } else if (hitWall) {
+    playWall(fakeBullet, wfx);
+  } else {
+    playFade(fakeBullet, wfx);
+  }
+}
+
 function tone(freq, dur, type, gain) {
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = type || "square";
-    osc.frequency.value = freq;
-    g.gain.value = gain || 0.03;
-    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + dur);
-  } catch (_) {}
+  playWeaponSfx({ wave: type || "square", f0: freq, f1: Math.max(40, freq * 0.45), dur: dur || 0.05, noise: 0.1, gain: gain || 0.03 }, "fire");
 }
 
 function tryFire() {
   if (!player || player.cd > 0 || mode !== "play") return;
   const profile = shotProfile();
+  const wfx = fxOf(profile.fx);
   player.cd = profile.cooldown;
   player.heat = Math.min(1, player.heat + Math.min(0.22, 0.05 + profile.cooldown * 0.15));
   const aim = Math.atan2(mouse.y - player.y, mouse.x - player.x);
   const muzzleX = player.x + Math.cos(aim) * 22;
   const muzzleY = player.y + Math.sin(aim) * 22;
+
+  if (wfx.trail.mode === "beam") {
+    fireLaserBeam(profile, wfx, aim, muzzleX, muzzleY);
+    return;
+  }
+  if ((wfx.muzzle.stagger || 0) > 0 && profile.pellets > 1) {
+    enqueueStaggeredShots(profile, wfx, aim, muzzleX, muzzleY);
+    return;
+  }
   for (let i = 0; i < profile.pellets; i++) {
     const offset = profile.pellets === 1 ? 0 : (i / (profile.pellets - 1) - 0.5);
     const angle = aim + offset * profile.spread;
-    bullets.push({
-      x: muzzleX, y: muzzleY, vx: Math.cos(angle) * profile.speed, vy: Math.sin(angle) * profile.speed,
-      damage: profile.damage, maxRange: profile.range, traveled: 0, pierce: profile.pierce, hits: new Set(),
-      r: profile.r, fx: profile.fx, splash: profile.splash, splashDamage: profile.splashDamage, fly: profile.fly, tick: 0,
-      accent: profile.accent, glow: profile.glow,
-    });
+    spawnBullet(profile, angle, muzzleX, muzzleY);
   }
-  emitFire(muzzleX, muzzleY, profile.glow, profile.fx === "flame" ? 8 : 5, 120);
-  emitRays(muzzleX, muzzleY, profile.accent, 4, 180);
-  emitSmoke(muzzleX, muzzleY, shade(profile.accent, -30), 3, 50);
-  crossExpand = 1;
-  if (!reducedMotion) { shakeT = 0.06; shakeMag = 1.5; camX += Math.cos(aim + Math.PI) * 1.5; camY += Math.sin(aim + Math.PI) * 1.5; }
-  tone(profile.fx === "laser" ? 880 : profile.pellets > 2 ? 180 : 460, 0.045, "square", 0.025);
+  fireMuzzle({ x: muzzleX, y: muzzleY, angle: aim }, wfx, profile);
 }
 
 function setHitDir(sx, sy) {
@@ -865,19 +1435,6 @@ function separateEnemies() {
   }
 }
 
-function splashDamage(x, y, radius, damage, already) {
-  for (let e = enemies.length - 1; e >= 0; e--) {
-    const enemy = enemies[e];
-    if (already && already.has(enemy.id)) continue;
-    const dx = enemy.x - x, dy = enemy.y - y;
-    if (dx * dx + dy * dy > radius * radius) continue;
-    enemy.hp -= damage;
-    enemy.hitFlash = 0.08;
-    floatTexts.push({ x: enemy.x, y: enemy.y - 10, text: String(Math.round(damage)), life: 0.55, color: "#d4a06a" });
-    if (enemy.hp <= 0) killEnemy(enemy, e);
-  }
-}
-
 function killEnemy(enemy, index) {
   const base = enemy.kind === "brute" ? 40 : 10;
   kills += 1;
@@ -891,12 +1448,6 @@ function killEnemy(enemy, index) {
   maybeDropWeapon(enemy.x, enemy.y, enemy.kind === "brute");
   enemies.splice(index, 1);
   tone(220, 0.06, "triangle", 0.03);
-}
-
-function onBulletHit(enemy, damage) {
-  if (!reducedMotion) { hitstopT = 0.04; hardFlashT = 0.04; }
-  emitDust(enemy.x, enemy.y, "#d6dde6", 6, 140);
-  floatTexts.push({ x: enemy.x + (Math.random() - 0.5) * 10, y: enemy.y - 8, text: String(Math.round(damage)), life: 0.45, color: "#d6dde6" });
 }
 
 function syncHud(force) {
@@ -1047,20 +1598,27 @@ function update(dt) {
 
   if (mouse.down || (aimTouch.active && isTouchUI())) tryFire();
 
+  flushFireQueue(dt);
+
   for (let i = enemies.length - 1; i >= 0; i--) {
     const enemy = enemies[i];
     enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+    tickEnemyStatus(enemy, dt);
+    if (enemy.hp <= 0) { killEnemy(enemy, i); continue; }
     enemy.cd -= dt;
     const dx = player.x - enemy.x, dy = player.y - enemy.y;
     const dist = Math.hypot(dx, dy) || 1;
     const hold = enemy.kind === "brute" ? 250 : enemy.r + player.r + 8;
-    if (dist > hold) moveWithSlide(enemy, (dx / dist) * enemy.speed * dt, (dy / dist) * enemy.speed * dt);
-    else {
-      enemy.x = player.x - (dx / dist) * hold;
-      enemy.y = player.y - (dy / dist) * hold;
-      if (enemy.kind !== "brute") hurtPlayer(enemy.touch, enemy.x, enemy.y);
+    const stunned = enemy.status && enemy.status.some((s) => s.kind === "stun" && s.duration > 0);
+    if (!stunned) {
+      if (dist > hold) moveWithSlide(enemy, (dx / dist) * enemy.speed * dt, (dy / dist) * enemy.speed * dt);
+      else {
+        enemy.x = player.x - (dx / dist) * hold;
+        enemy.y = player.y - (dy / dist) * hold;
+        if (enemy.kind !== "brute") hurtPlayer(enemy.touch, enemy.x, enemy.y);
+      }
     }
-    if (enemy.kind === "brute" && dist <= hold && enemy.cd <= 0) {
+    if (!stunned && enemy.kind === "brute" && dist <= hold && enemy.cd <= 0) {
       const angle = Math.atan2(dy, dx);
       enemyShots.push({
         x: enemy.x + Math.cos(angle) * enemy.r, y: enemy.y + Math.sin(angle) * enemy.r,
@@ -1084,26 +1642,29 @@ function update(dt) {
       emitFlight(bullet);
       if (bullet.fx === "flame" || bullet.fx === "nuke" || bullet.fx === "rocket" || bullet.fx === "missile") emitFlight(bullet);
     }
-    let gone = bullet.traveled > bullet.maxRange || bullet.x < -40 || bullet.y < -40 || bullet.x > viewW + 40 || bullet.y > viewH + 40;
+    let reason = null;
+    if (bullet.traveled > bullet.maxRange) reason = "fade";
+    else if (bullet.x < -40 || bullet.y < -40 || bullet.x > viewW + 40 || bullet.y > viewH + 40) reason = "fade";
     const nearEnd = bullet.traveled > bullet.maxRange * 0.86;
-    if (hitCover(bullet.x, bullet.y, bullet.r) && (!bullet.fly || nearEnd)) gone = true;
-    if (!gone) {
+    if (!reason && hitCover(bullet.x, bullet.y, bullet.r) && (!bullet.fly || nearEnd)) reason = "wall";
+    if (!reason) {
       for (let e = enemies.length - 1; e >= 0; e--) {
         const enemy = enemies[e];
         if (bullet.hits.has(enemy.id) || !collideCircle(bullet, enemy)) continue;
-        enemy.hp -= bullet.damage;
-        enemy.hitFlash = 0.08;
         bullet.hits.add(enemy.id);
-        onBulletHit(enemy, bullet.damage);
-        if (enemy.hp <= 0) killEnemy(enemy, e);
+        const wfx = fxOf(bullet);
+        const dead = resolveHit(bullet, enemy, wfx);
+        playImpact(bullet, wfx, enemy);
+        if (dead) killEnemy(enemy, e);
         if (bullet.pierce > 0) bullet.pierce -= 1;
-        else gone = true;
-        break;
+        else { reason = "impact"; break; }
       }
     }
-    if (gone) {
-      explode(bullet);
-      if (bullet.splash) splashDamage(bullet.x, bullet.y, bullet.splash, bullet.splashDamage, bullet.hits);
+    if (reason) {
+      const wfx = fxOf(bullet);
+      if (reason === "impact") { /* playImpact already called */ }
+      else if (reason === "wall") playWall(bullet, wfx);
+      else playFade(bullet, wfx);
       bullets.splice(i, 1);
     }
   }
@@ -1240,7 +1801,7 @@ function drawHuman(x, y, angle, scale, flash) {
   ctx.restore();
 }
 
-function drawCritter(x, y, angle, species, scale, flash) {
+function drawCritter(x, y, angle, species, scale, flash, enemyRef) {
   const color = ANIMAL_COLOR[species] || "#6e5c52";
   ctx.save();
   ctx.translate(x, y);
@@ -1248,7 +1809,14 @@ function drawCritter(x, y, angle, species, scale, flash) {
   ctx.fillRect(-9 * scale + 2, 3 * scale, 16 * scale, 7 * scale);
   ctx.rotate(angle);
   ctx.lineWidth = 1.4;
-  ctx.strokeStyle = flash ? "#e8eef5" : "#d4a06a";
+  let statusTint = "#d4a06a";
+  if (enemyRef && enemyRef.status) {
+    if (enemyRef.status.some((s) => s.kind === "burn")) statusTint = STATUS_COLOR.burn;
+    else if (enemyRef.status.some((s) => s.kind === "slow")) statusTint = STATUS_COLOR.slow;
+    else if (enemyRef.status.some((s) => s.kind === "poison")) statusTint = STATUS_COLOR.poison;
+    else if (enemyRef.status.some((s) => s.kind === "stun")) statusTint = STATUS_COLOR.stun;
+  }
+  ctx.strokeStyle = flash ? "#e8eef5" : statusTint;
   drawHeldGun(scale * 0.82, flash, "#d4a06a");
   ctx.fillStyle = color;
   if (species === "rabbit") {
@@ -1290,40 +1858,98 @@ function drawTrail(x, y, vx, vy, length, accent, glow) {
   ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x, y); ctx.stroke();
 }
 
-function drawBullet(bullet) {
-  const weapon = weaponByFx(bullet.fx);
-  const accent = bullet.accent || weapon.trail;
-  const glow = bullet.glow || weapon.trailGlow;
-  const fx = bullet.fx;
-  if (fx === "laser" || fx === "pistol" || fx === "rifle" || fx === "mg" || fx === "smg" || fx === "sniper" || fx === "shotgun" || fx === "scatter" || fx === "aa") {
-    const length = fx === "laser" ? 72 : fx === "sniper" ? 48 : fx === "rifle" ? 30 : fx === "shotgun" || fx === "scatter" ? 14 : 20;
-    drawTrail(bullet.x, bullet.y, bullet.vx, bullet.vy, length, accent, glow);
+
+function drawTrailStyled(bullet, wfx) {
+  const trail = wfx.trail;
+  const accent = bullet.accent || "#7eb6d4";
+  const glow = bullet.glow || "#d6dde6";
+  const ang = Math.atan2(bullet.vy, bullet.vx);
+  const len = trail.len || 18;
+  const width = trail.width || 2;
+  const jitter = (trail.jitter || 0) * (Math.random() - 0.5);
+  const x2 = bullet.x - Math.cos(ang) * len;
+  const y2 = bullet.y - Math.sin(ang) * len;
+  const mode = trail.mode || "line";
+
+  if (mode === "beam") return;
+
+  if (mode === "line" || mode === "tracer") {
+    ctx.lineCap = "square";
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = mode === "tracer" ? 0.55 : 0.35;
+    ctx.lineWidth = width + (mode === "tracer" ? 1.2 : 0);
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(bullet.x, bullet.y); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = Math.max(1, width * trail.taper);
+    ctx.beginPath(); ctx.moveTo(x2 + Math.cos(ang + 1.57) * jitter, y2 + Math.sin(ang + 1.57) * jitter); ctx.lineTo(bullet.x, bullet.y); ctx.stroke();
+    if (mode === "tracer") {
+      ctx.fillStyle = CORE_FLASH;
+      ctx.beginPath(); ctx.arc(bullet.x, bullet.y, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
     return;
   }
-  if (fx === "pulse") {
-    ctx.strokeStyle = accent; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(bullet.x, bullet.y, 6 + (bullet.traveled % 40) * 0.18, 0, Math.PI * 2); ctx.stroke();
-    return;
-  }
-  if (fx === "frost") {
-    ctx.save(); ctx.translate(bullet.x, bullet.y); ctx.rotate(Math.atan2(bullet.vy, bullet.vx));
-    ctx.fillStyle = glow; ctx.strokeStyle = accent; ctx.fillRect(-7, -2.5, 14, 5); ctx.strokeRect(-6.5, -2, 13, 4);
-    ctx.restore(); return;
-  }
-  if (fx === "tesla") {
-    ctx.strokeStyle = glow; ctx.lineWidth = 2;
+
+  if (mode === "diamond" || mode === "hex") {
+    const s = mode === "hex" ? width * 1.1 : width * 1.3;
+    ctx.save();
+    ctx.translate(bullet.x, bullet.y);
+    ctx.rotate(ang);
+    ctx.fillStyle = accent;
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(bullet.x - bullet.vx * 0.02, bullet.y - bullet.vy * 0.02);
-    ctx.lineTo(bullet.x + Math.sin(bullet.traveled * 0.5) * 6, bullet.y);
-    ctx.lineTo(bullet.x, bullet.y); ctx.stroke();
+    if (mode === "diamond") {
+      ctx.moveTo(s * 1.4, 0); ctx.lineTo(0, s * 0.7); ctx.lineTo(-s * 0.8, 0); ctx.lineTo(0, -s * 0.7);
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        const px = Math.cos(a) * s, py = Math.sin(a) * s * 0.7;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = accent; ctx.globalAlpha = 0.25; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(bullet.x, bullet.y); ctx.stroke();
+    ctx.globalAlpha = 1;
     return;
   }
-  if (fx === "flame") return;
-  const lift = bullet.fly ? Math.sin(Math.min(1, bullet.traveled / bullet.maxRange) * Math.PI) * 18 : 0;
-  ctx.fillStyle = accent; ctx.strokeStyle = glow; ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(bullet.x, bullet.y - lift, fx === "nuke" || fx === "cannon" ? bullet.r * 1.2 : bullet.r, 0, Math.PI * 2);
-  ctx.fill(); ctx.stroke();
+
+  if (mode === "orb") {
+    const lift = bullet.fly ? Math.sin(Math.min(1, bullet.traveled / bullet.maxRange) * Math.PI) * 18 : 0;
+    ctx.fillStyle = accent; ctx.strokeStyle = glow; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(bullet.x, bullet.y - lift, Math.max(bullet.r, width * 0.7), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    return;
+  }
+
+  if (mode === "arc") {
+    ctx.strokeStyle = accent; ctx.lineWidth = width; ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.quadraticCurveTo(bullet.x - Math.cos(ang) * len * 0.4, bullet.y - Math.sin(ang) * len * 0.4 - 10, bullet.x, bullet.y);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bullet.x, bullet.y, bullet.r, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+
+  if (mode === "zigzag") {
+    ctx.strokeStyle = glow; ctx.lineWidth = width; ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    const midx = (x2 + bullet.x) / 2 + Math.sin(bullet.traveled * 0.2) * 8;
+    const midy = (y2 + bullet.y) / 2 + Math.cos(bullet.traveled * 0.2) * 8;
+    ctx.lineTo(midx, midy); ctx.lineTo(bullet.x, bullet.y); ctx.stroke();
+    return;
+  }
+
+  // fallback line
+  ctx.strokeStyle = accent; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(bullet.x, bullet.y); ctx.stroke();
+}
+
+function drawBullet(bullet) {
+  drawTrailStyled(bullet, fxOf(bullet));
 }
 
 function drawParticle(p) {
@@ -1401,7 +2027,7 @@ function draw() {
   for (const enemy of enemies) {
     if (!player) continue;
     const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-    drawCritter(enemy.x, enemy.y, angle, enemy.species, enemy.kind === "brute" ? 1.25 : 1.05, enemy.hitFlash > 0);
+    drawCritter(enemy.x, enemy.y, angle, enemy.species, enemy.kind === "brute" ? 1.25 : 1.05, enemy.hitFlash > 0, enemy);
   }
   if (player && player.hp > 0) {
     const aim = Math.atan2(mouse.y - player.y, mouse.x - player.x);
