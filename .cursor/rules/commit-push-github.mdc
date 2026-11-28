@@ -1,0 +1,16 @@
+---
+description: After every code change, commit and push to GitHub
+alwaysApply: true
+---
+
+# Commit and push to GitHub after changes
+
+Whenever you finish modifying project code in this workspace:
+
+1. Stage only the files you changed for that task (exclude unrelated/untracked noise and secrets).
+2. Create a concise commit on the current branch (use `cursor/` branch prefix when creating new branches).
+3. Push to GitHub immediately (`git push -u origin HEAD` when the branch has no upstream).
+4. If `origin` is missing or push fails, fix remotes/auth and retry before ending the turn.
+5. Do not wait for the user to ask for commit or push unless they explicitly say not to.
+
+Exceptions: skip only when the user clearly says not to commit/push for that change.
