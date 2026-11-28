@@ -1,0 +1,177 @@
+[gd_scene format=3 uid="uid://cjod2t8df8rfj"]
+
+[ext_resource type="Script" uid="uid://q62nm8i8qkce" path="res://world.gd" id="1_world"]
+[ext_resource type="Script" uid="uid://dnmhvq45e6abu" path="res://player.gd" id="2_player"]
+[ext_resource type="Script" uid="uid://cagi7f7eygl16" path="res://pickup.gd" id="3_pickup"]
+[ext_resource type="Script" uid="uid://c227cv4uvgy6j" path="res://hud.gd" id="4_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.32, 0.52, 0.82, 1)
+sky_horizon_color = Color(0.72, 0.8, 0.86, 1)
+ground_bottom_color = Color(0.18, 0.2, 0.16, 1)
+ground_horizon_color = Color(0.45, 0.48, 0.4, 1)
+
+[sub_resource type="Sky" id="Sky_world"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_world"]
+background_mode = 2
+sky = SubResource("Sky_world")
+ambient_light_source = 3
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.34, 0.42, 0.31, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pillar"]
+size = Vector3(1, 2, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_red"]
+albedo_color = Color(0.75, 0.28, 0.24, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pillar"]
+size = Vector3(1, 2, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blue"]
+albedo_color = Color(0.24, 0.4, 0.75, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cream"]
+albedo_color = Color(0.86, 0.82, 0.7, 1)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.4
+height = 1.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_pickup"]
+size = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pickup"]
+albedo_color = Color(0.92, 0.72, 0.22, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_solid"]
+size = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_area"]
+size = Vector3(2.4, 2.2, 2.4)
+
+[node name="World" type="Node3D" unique_id=1406297267]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=194099794]
+environment = SubResource("Environment_world")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=26961603]
+shadow_enabled = true
+directional_shadow_max_distance = 50.0
+
+[node name="Floor" type="StaticBody3D" parent="." unique_id=519546872]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor" unique_id=1714567866]
+mesh = SubResource("BoxMesh_floor")
+surface_material_override/0 = SubResource("StandardMaterial3D_floor")
+
+[node name="Collision" type="CollisionShape3D" parent="Floor" unique_id=1019436035]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="PillarRed" type="StaticBody3D" parent="." unique_id=997610360]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1, -3)
+
+[node name="Mesh" type="MeshInstance3D" parent="PillarRed" unique_id=1036131638]
+mesh = SubResource("BoxMesh_pillar")
+surface_material_override/0 = SubResource("StandardMaterial3D_red")
+
+[node name="Collision" type="CollisionShape3D" parent="PillarRed" unique_id=2087865547]
+shape = SubResource("BoxShape3D_pillar")
+
+[node name="PillarBlue" type="StaticBody3D" parent="." unique_id=1707271454]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="PillarBlue" unique_id=1810203892]
+mesh = SubResource("BoxMesh_pillar")
+surface_material_override/0 = SubResource("StandardMaterial3D_blue")
+
+[node name="Collision" type="CollisionShape3D" parent="PillarBlue" unique_id=773374476]
+shape = SubResource("BoxShape3D_pillar")
+
+[node name="PillarCream" type="StaticBody3D" parent="." unique_id=1626825925]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1, -12)
+
+[node name="Mesh" type="MeshInstance3D" parent="PillarCream" unique_id=1605358983]
+mesh = SubResource("BoxMesh_pillar")
+surface_material_override/0 = SubResource("StandardMaterial3D_cream")
+
+[node name="Collision" type="CollisionShape3D" parent="PillarCream" unique_id=2114650818]
+shape = SubResource("BoxShape3D_pillar")
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=1195873978 groups=["player"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 5)
+script = ExtResource("2_player")
+
+[node name="Collision" type="CollisionShape3D" parent="Player" unique_id=96778893]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="Camera3D" type="Camera3D" parent="Player" unique_id=1165400885]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+current = true
+
+[node name="Pickup" type="Node3D" parent="." unique_id=1752255176]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -6)
+script = ExtResource("3_pickup")
+
+[node name="Mesh" type="MeshInstance3D" parent="Pickup" unique_id=520442675]
+mesh = SubResource("BoxMesh_pickup")
+surface_material_override/0 = SubResource("StandardMaterial3D_pickup")
+
+[node name="Body" type="StaticBody3D" parent="Pickup" unique_id=1677558985]
+
+[node name="Collision" type="CollisionShape3D" parent="Pickup/Body" unique_id=803363173]
+shape = SubResource("BoxShape3D_solid")
+
+[node name="Area3D" type="Area3D" parent="Pickup" unique_id=1519483689]
+
+[node name="Collision" type="CollisionShape3D" parent="Pickup/Area3D" unique_id=1676002158]
+shape = SubResource("BoxShape3D_area")
+
+[node name="Label3D" type="Label3D" parent="Pickup" unique_id=1539422425]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+billboard = 1
+text = "靠近后按 E"
+font_size = 48
+outline_size = 8
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=849118902]
+script = ExtResource("4_hud")
+
+[node name="Hint" type="Label" parent="HUD" unique_id=2081384592]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 980.0
+offset_bottom = 72.0
+theme_override_font_sizes/font_size = 22
+text = "WASD 移动 · 空格跳跃 · 鼠标转向 · E 交互 · Esc 释放鼠标"
+
+[node name="Crosshair" type="Label" parent="HUD" unique_id=2099573105]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -14.0
+offset_top = -20.0
+offset_right = 14.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 28
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1
