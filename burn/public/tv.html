@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>燃间</title>
+<style>
+:root {
+  --bg: #140e0b;
+  --ink: #fff6ee;
+  --muted: #d8c2b4;
+  --dim: #a89084;
+  --line: rgba(255, 246, 238, 0.14);
+  --ember: #ff5a1f;
+  --ember-2: #ffb15a;
+  --good: #d6f25c;
+  --rest: #8fd0ff;
+  --card: rgba(255, 246, 238, 0.05);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body {
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(900px 480px at 80% -10%, rgba(255, 90, 31, 0.22), transparent 60%),
+    radial-gradient(700px 420px at 0% 100%, rgba(255, 177, 90, 0.1), transparent 55%),
+    var(--bg);
+}
+button, input { font: inherit; color: inherit; }
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 12px 18px;
+  cursor: pointer;
+}
+button:hover, button:focus-visible { border-color: rgba(255, 177, 90, 0.7); outline: none; }
+button.primary { background: var(--ember); border-color: var(--ember); color: #2a0d05; font-weight: 700; }
+button.on { border-color: var(--ember-2); background: rgba(255, 177, 90, 0.14); }
+button:disabled { opacity: 0.4; cursor: default; }
+h1, h2, p { margin: 0; }
+.muted { color: var(--muted); }
+.dim { color: var(--dim); }
+
+#view-setup, #view-play, #view-done { min-height: 100%; }
+#view-setup {
+  display: grid;
+  grid-template-columns: minmax(420px, 1.05fr) minmax(360px, 0.95fr);
+  gap: 36px;
+  padding: 42px 56px;
+}
+.eyebrow { letter-spacing: 0.16em; text-transform: uppercase; color: var(--ember-2); font-size: 13px; }
+#view-setup h1 { font-size: 92px; line-height: 0.9; letter-spacing: -0.05em; margin: 10px 0 16px; }
+.lead { font-size: 22px; line-height: 1.45; max-width: 38rem; color: var(--muted); }
+.choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.weights { display: flex; gap: 18px; margin-top: 18px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper b { min-width: 4.2ch; text-align: center; font-size: 28px; font-variant-numeric: tabular-nums; }
+.stepper span, .safe, .sound-note { display: block; }
+.safe, .sound-note { margin-top: 16px; color: var(--dim); line-height: 1.5; max-width: 40rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.actions .primary { padding: 16px 28px; font-size: 22px; }
+#see { margin-top: 16px; font-size: 18px; color: var(--ember-2); min-height: 1.4em; }
+
+.side { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+#preview {
+  width: 100%;
+  height: 340px;
+  border-radius: 28px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+}
+.qrbox {
+  display: grid;
+  grid-template-columns: 168px 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 28px;
+  background: #fff6ee;
+  color: #1a0d08;
+}
+.qrbox img { width: 168px; height: 168px; }
+.qrbox ol { margin: 0; padding-left: 18px; line-height: 1.45; }
+.qrbox p { margin-top: 8px; font-size: 13px; word-break: break-all; }
+.phones { grid-column: 1 / -1; margin: 0; font-size: 14px; line-height: 1.45; }
+
+#view-play {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 22px 36px 28px;
+  gap: 12px;
+}
+.top, .actions-inline { display: flex; align-items: center; gap: 14px; }
+.top { justify-content: space-between; flex-wrap: wrap; }
+.actions-inline { margin-left: auto; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+#view-play { overflow: hidden; }
+#view-play .actions-inline button { padding: 8px 12px; }
+.brand { font-size: 28px; letter-spacing: -0.04em; }
+#seg-label, #kcal-live { color: var(--muted); }
+.progress { height: 6px; border-radius: 99px; background: rgba(255,246,238,0.1); margin-top: 10px; }
+.progress i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--ember); }
+.stage { display: grid; grid-template-columns: minmax(300px, 0.86fr) 1.14fr; gap: 28px; min-height: 0; }
+.figures, .coach { min-height: 0; }
+.figures { position: relative; display: flex; min-height: 0; }
+#live { flex: 1; width: 100%; height: 100%; border-radius: 32px; background: rgba(0,0,0,0.25); }
+#figure-caption { position: absolute; left: 16px; bottom: 12px; margin: 0; color: var(--dim); }
+.kicker { color: var(--ember-2); letter-spacing: 0.14em; font-size: 14px; }
+#move-name { font-size: clamp(40px, 4.8vw, 72px); letter-spacing: -0.045em; line-height: 0.95; margin: 6px 0; }
+#move-hint { color: var(--muted); font-size: 22px; }
+.timer-wrap { position: relative; width: min(168px, 22vh); height: min(168px, 22vh); margin: 10px 0; }
+.timer-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.timer-wrap circle { fill: none; stroke-width: 8; }
+.ring-bg { stroke: rgba(255,246,238,0.12); }
+.ring { stroke: var(--ember); stroke-dasharray: 100; stroke-linecap: round; }
+#view-play[data-phase="rest"] .ring { stroke: var(--rest); }
+#view-play[data-phase="cooldown"] .ring { stroke: var(--good); }
+#timer-num {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.04em;
+}
+#boards { display: flex; gap: 28px; align-items: flex-end; }
+.board .who { color: var(--dim); }
+.board .reps { display: flex; align-items: baseline; gap: 8px; }
+.board .reps b { font-size: clamp(56px, 7vw, 104px); line-height: 0.85; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
+.board .reps span, .sub { color: var(--muted); font-size: 20px; }
+.meter { position: relative; height: 14px; margin-top: 10px; border-radius: 99px; background: rgba(255,246,238,0.1); overflow: hidden; width: min(280px, 30vw); }
+.meter em { position: absolute; top: 0; bottom: 0; background: rgba(214, 242, 92, 0.2); }
+.meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ember-2); }
+.meter i.in { background: var(--good); }
+.meter i.over { background: var(--ember); }
+#cue { margin-top: 18px; font-size: clamp(28px, 3vw, 40px); letter-spacing: -0.03em; }
+#banner {
+  position: fixed; left: 50%; top: 22px; transform: translateX(-50%);
+  background: #fff6ee; color: #1a0d08; padding: 12px 18px; border-radius: 999px; font-size: 20px;
+}
+
+#view-done { padding: 48px 64px; }
+#view-done h1 { font-size: clamp(56px, 7vw, 92px); letter-spacing: -0.05em; }
+.kcal { font-size: clamp(64px, 8vw, 112px); letter-spacing: -0.05em; color: var(--ember-2); margin: 12px 0; }
+.columns { display: flex; gap: 40px; margin-top: 12px; }
+.col { min-width: 240px; }
+.col h2 { font-size: 28px; margin-bottom: 8px; }
+.move-list { list-style: none; padding: 0; margin: 8px 0 0; line-height: 1.7; color: var(--muted); }
+.again { margin-top: 28px; display: flex; gap: 12px; }
+
+@media (max-width: 980px) {
+  #view-setup, .stage { grid-template-columns: 1fr; }
+  #view-setup { padding: 24px; }
+  #view-setup h1 { font-size: 64px; }
+  #preview { height: 220px; }
+}
+</style>
+</head>
+<body>
+<section id="view-setup">
+  <div>
+    <p class="eyebrow">客厅体感 · 减脂间歇</p>
+    <h1>燃间</h1>
+    <p class="lead">站在电视前做完这一轮。深蹲、开合跳和高抬腿带动大肌群，中间有休息。一个人或两个人，都用同一部手机看着。</p>
+    <div class="choices" id="mode">
+      <button type="button" data-mode="1" class="on">一个人</button>
+      <button type="button" data-mode="2">两个人</button>
+    </div>
+    <div class="choices" id="rounds"></div>
+    <div class="weights" id="weights"></div>
+    <p class="safe">估算消耗按填写的体重计算，只作参考，不是医疗建议。头晕、胸痛或关节刺痛就停下；幅度做小也算完成。</p>
+    <div class="actions">
+      <button type="button" id="start" class="primary">开始训练</button>
+      <button type="button" id="demo">先看演示</button>
+      <button type="button" id="full">全屏到电视</button>
+    </div>
+    <p class="sound-note">声音从这台笔记本出来，把系统音量打开。电视左边出现的人是玩家一。</p>
+    <p id="see">正在准备识别模型…</p>
+  </div>
+  <div class="side">
+    <canvas id="preview"></canvas>
+    <div class="qrbox">
+      <img id="qr" alt="用手机相机扫描，打开摄像头页面">
+      <div>
+        <ol>
+          <li>手机连同一个 Wi-Fi，用系统相机扫码</li>
+          <li>用 Safari 或 Chrome 打开，不要用微信</li>
+          <li>手机横放，后置摄像头对着全身</li>
+        </ol>
+        <p id="url"></p>
+      </div>
+      <p class="phones">摄像头优先用 iPhone 14 Pro Max。小米 Max 2 和 iPhone 6s Plus 也可以，骨骼识别在这台笔记本上完成。若手机打不开页面，在 Windows 防火墙里允许 Node.js 通过专用网络。</p>
+    </div>
+  </div>
+</section>
+
+<section id="view-play" hidden data-phase="work">
+  <header>
+    <div class="top">
+      <div class="brand">燃间</div>
+      <div id="seg-label"></div>
+      <div id="kcal-live">0 千卡</div>
+      <div class="actions-inline">
+        <button type="button" id="sound">声音开</button>
+        <button type="button" id="pause">暂停</button>
+        <button type="button" id="skip">跳过这段</button>
+        <button type="button" id="end">结束</button>
+      </div>
+    </div>
+    <div class="progress"><i id="progress"></i></div>
+  </header>
+  <div class="stage">
+    <div class="figures">
+      <canvas id="live"></canvas>
+      <div id="figure-caption"></div>
+    </div>
+    <div class="coach">
+      <div class="kicker" id="kicker">训练</div>
+      <h1 id="move-name">开合跳</h1>
+      <p id="move-hint"></p>
+      <div class="timer-wrap">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="ring-bg" cx="50" cy="50" r="42" pathLength="100"></circle>
+          <circle class="ring" id="ring" cx="50" cy="50" r="42" pathLength="100"></circle>
+        </svg>
+        <div id="timer-num">40</div>
+      </div>
+      <div id="boards"></div>
+      <div id="cue" aria-live="polite"></div>
+    </div>
+  </div>
+  <div id="banner" hidden></div>
+</section>
+
+<section id="view-done" hidden>
+  <p class="eyebrow">这一轮</p>
+  <h1 id="done-title">今天动过了</h1>
+  <div class="kcal" id="done-kcal">0</div>
+  <p class="lead" id="done-lead"></p>
+  <div class="columns" id="done-cols"></div>
+  <p class="safe" id="done-note"></p>
+  <div class="again">
+    <button type="button" id="again" class="primary">再来一轮</button>
+    <button type="button" id="home">回到首页</button>
+  </div>
+</section>
+<script type="module" src="/tv.js"></script>
+</body>
+</html>

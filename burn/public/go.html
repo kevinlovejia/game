@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>燃间 · 打开摄像头</title>
+<style>
+[hidden] { display: none !important; }
+body {
+  margin: 0; padding: 24px 20px 48px;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #140e0b; color: #fff6ee;
+}
+h1 { font-size: 40px; letter-spacing: -0.04em; margin: 0 0 8px; }
+p, li { line-height: 1.5; }
+.lead { color: #d8c2b4; font-size: 18px; }
+a.btn, button.btn {
+  display: block; text-align: center; text-decoration: none;
+  background: #ff5a1f; color: #2a0d05; font-weight: 700;
+  border-radius: 16px; padding: 16px; margin: 12px 0; font-size: 20px;
+}
+a.secondary { background: #fff6ee; }
+.card { background: rgba(255,246,238,0.06); border-radius: 18px; padding: 14px 16px; margin-top: 12px; }
+ol { margin: 8px 0 0; padding-left: 20px; }
+.wechat {
+  position: fixed; inset: 0; background: #140e0b; padding: 28px 20px;
+  font-size: 22px;
+}
+code { word-break: break-all; color: #ffb15a; }
+</style>
+</head>
+<body>
+<div id="wechat" class="wechat" hidden>
+  <h1>请用系统浏览器打开</h1>
+  <p>微信里不能使用摄像头。点右上角，选择在 Safari 或 Chrome 中打开。</p>
+</div>
+<h1>把手机变成摄像头</h1>
+<p class="lead">游戏画面在电视上。这部手机只负责看着人。优先用 iPhone 14 Pro Max，小米 Max 2 和 iPhone 6s Plus 也可以。</p>
+<div id="ios" class="card" hidden>
+  <strong>iPhone 先信任一次证书</strong>
+  <ol>
+    <li>点下面的「安装描述文件」，按提示安装。</li>
+    <li>打开设置 → 通用 → 关于本机 → 证书信任设置，打开「燃间」。</li>
+    <li>回到这个页面，再点「打开摄像头」。</li>
+  </ol>
+  <a class="btn secondary" href="/cert.mobileconfig">安装描述文件</a>
+</div>
+<a class="btn" id="open" href="#">打开摄像头</a>
+<div id="android" class="card">
+  <strong>如果提示连接不安全</strong>
+  <p>小米手机用 Chrome：点「高级」，再点「继续前往」。不要用微信打开。</p>
+</div>
+<p>然后把手机横过来，用支架放在电视下方，后置摄像头对着全身，人后退到头和脚都在画面里。</p>
+<p id="link"><code></code></p>
+<script>
+if (/MicroMessenger/i.test(navigator.userAgent)) document.getElementById("wechat").hidden = false;
+const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+document.getElementById("ios").hidden = !ios;
+fetch("/api/info").then((res) => res.json()).then((info) => {
+  document.getElementById("open").href = info.phonePage;
+  document.querySelector("#link code").textContent = info.phonePage;
+});
+</script>
+</body>
+</html>

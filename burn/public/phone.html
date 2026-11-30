@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>燃间摄像头</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; color: #fff6ee; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+body { display: flex; flex-direction: column; }
+.preview { position: relative; flex: 1; background: #000; overflow: hidden; transform: scaleX(-1); }
+video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.bar { transform: none; padding: 12px; display: flex; gap: 8px; align-items: center; background: #140e0b; }
+button { font: inherit; color: #2a0d05; background: #ff5a1f; border: 0; border-radius: 999px; padding: 12px 16px; font-weight: 700; }
+button.ghost { background: transparent; color: #fff6ee; border: 1px solid rgba(255,246,238,0.3); }
+#status { flex: 1; color: #d8c2b4; }
+.turn { padding: 0 12px 12px; color: #ffb15a; }
+</style>
+</head>
+<body>
+<div class="preview">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay"></canvas>
+</div>
+<p class="turn" id="turn">请把手机横放。后置摄像头对着人，人站到头和脚都进画面。</p>
+<div class="bar">
+  <button type="button" id="cam">开启摄像头</button>
+  <button type="button" id="flip" class="ghost">后置</button>
+  <div id="status">正在连接电视…</div>
+</div>
+<script type="module" src="/phone.js"></script>
+</body>
+</html>
