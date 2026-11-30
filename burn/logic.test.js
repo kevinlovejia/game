@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildCarePlan,
   buildPlan,
+  careSeconds,
   createCounter,
   demoPose,
   matchPlayers,
@@ -30,6 +32,25 @@ test("demo motions produce reps and standing still does not", () => {
     let reps = 0;
     for (let i = 0; i < 20; i++) {
       if (counter.push({ hipX: 0.5, vis: 1, pts: standPose() }, i * 50).rep) reps += 1;
+    }
+    assert.equal(reps, 0, id);
+  }
+});
+
+test("care session stays small and slow", () => {
+  assert.equal(buildCarePlan().length, 10);
+  assert.ok(careSeconds() > 7 * 60 && careSeconds() < 9 * 60);
+  assert.ok(simulate("shift") >= 4, `shift ${simulate("shift")}`);
+  assert.ok(simulate("halfsquat") >= 2 && simulate("halfsquat") <= 5, `half ${simulate("halfsquat")}`);
+  assert.ok(simulate("march") >= 8 && simulate("march") <= 18, `march ${simulate("march")}`);
+  assert.ok(simulate("sidestep") >= 2 && simulate("sidestep") <= 5, `side ${simulate("sidestep")}`);
+  const hold = createCounter("breathe").push({ hipX: 0.5, vis: 1, pts: standPose() }, 0);
+  assert.equal(hold.holding, true);
+  for (const id of ["shift", "halfsquat", "march", "sidestep"]) {
+    const counter = createCounter(id);
+    let reps = 0;
+    for (let i = 0; i < 20; i += 1) {
+      if (counter.push({ hipX: 0.5, vis: 1, pts: standPose() }, i * 80).rep) reps += 1;
     }
     assert.equal(reps, 0, id);
   }

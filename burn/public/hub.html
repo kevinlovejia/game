@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客厅体感</title>
+<style>
+:root { --ink: #24180f; --paper: #fff6ee; --muted: #8d7364; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: #1a120e; color: var(--paper); font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+body { padding: 36px 48px 48px; }
+h1 { font-size: 64px; letter-spacing: -0.05em; margin: 0; }
+.lead { color: #e4d2c6; font-size: 20px; max-width: 40rem; }
+.layout { display: grid; grid-template-columns: 1.4fr 0.7fr; gap: 28px; margin-top: 28px; }
+.cards { display: grid; gap: 16px; }
+a.card {
+  display: block; text-decoration: none; color: inherit; border-radius: 28px; padding: 22px 26px;
+  border: 1px solid rgba(255,246,238,0.14);
+}
+a.card strong { display: block; font-size: 36px; letter-spacing: -0.04em; }
+a.card span { display: block; margin-top: 6px; font-size: 18px; line-height: 1.45; }
+.burn { background: linear-gradient(135deg, #3a2016, #1c120e 60%); }
+.burn strong { color: #ffb15a; }
+.care { background: linear-gradient(135deg, #1c2a24, #121816 60%); }
+.care strong { color: #b7e3c4; }
+.park { background: linear-gradient(160deg, #ffe08a, #8fd6ff 55%, #c8f0b0); color: #2a2340; }
+.park span { color: #3d3454; }
+.qrbox { background: var(--paper); color: var(--ink); border-radius: 28px; padding: 16px; }
+.qrbox img { width: 100%; max-width: 280px; display: block; }
+.qrbox ol { margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
+.qrbox p { word-break: break-all; color: #8d7364; }
+</style>
+</head>
+<body>
+<p style="letter-spacing:0.14em;color:#ffb15a">同一部手机 · 三个玩法</p>
+<h1>今天玩哪个</h1>
+<p class="lead">摄像头还是那一台。选好之后，画面留在电视上。</p>
+<div class="layout">
+  <div class="cards">
+    <a class="card burn" href="/burn">
+      <strong>燃间</strong>
+      <span>减脂间歇。开合跳、深蹲、高抬腿，一个人或两个人。适合想把心率做上来的时候。</span>
+    </a>
+    <a class="card care" href="/care">
+      <strong>稳腰</strong>
+      <span>按 70 公斤、162 厘米，以及腰椎、髋部曾经压迫神经、现在偶尔大腿不适来排。只做慢的小幅度，痛就停。</span>
+    </a>
+    <a class="card park" href="/park">
+      <strong>跳跳林</strong>
+      <span>小朋友的卡通跑酷。跳、蹲、左移、右移。两个人一起时，四肢轮廓用不同颜色。</span>
+    </a>
+  </div>
+  <div class="qrbox">
+    <img id="qr" alt="手机扫码打开摄像头">
+    <ol>
+      <li>手机和笔记本同一个 Wi-Fi</li>
+      <li>用系统相机扫码，不要用微信</li>
+      <li>手机横放，后置摄像头对着全身</li>
+    </ol>
+    <p id="url"></p>
+  </div>
+</div>
+<script type="module">
+fetch("/api/info").then((res) => res.json()).then((info) => {
+  document.getElementById("qr").src = info.qr;
+  document.getElementById("url").textContent = info.goPage;
+});
+</script>
+</body>
+</html>

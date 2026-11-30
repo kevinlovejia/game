@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跳跳林</title>
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #2a2340; }
+body { background: #8fd6ff; }
+button, a { font: inherit; border: 0; cursor: pointer; text-decoration: none; }
+#menu, #over {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: linear-gradient(#8fd6ff, #fff4c8 70%);
+}
+.sheet { width: min(760px, 92vw); text-align: center; }
+h1 { font-size: 84px; margin: 0; letter-spacing: -0.05em; }
+p { font-size: 22px; }
+.row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+button, a.btn {
+  background: #fff; color: #2a2340; border-radius: 999px; padding: 14px 22px; font-size: 22px; font-weight: 700;
+  box-shadow: 0 8px 0 #e2b15a;
+}
+button.sun { background: #ffb703; }
+canvas { display: block; width: 100%; height: 100%; }
+#hud {
+  position: fixed; left: 16px; right: 16px; top: 12px; display: flex; justify-content: space-between;
+  font-size: 28px; font-weight: 700; pointer-events: none; text-shadow: 0 2px 0 #fff;
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden></div>
+<section id="menu">
+  <div class="sheet">
+    <h1>跳跳林</h1>
+    <p>橙兔和青狐要穿过树林。跳起来越过蘑菇，蹲下去躲开飞鸟，左右挪到另一条小路。</p>
+    <div class="row">
+      <button class="sun" id="one" type="button">一个人跑</button>
+      <button id="two" type="button">两个人跑</button>
+      <button id="demo" type="button">先看它们跑</button>
+    </div>
+    <p><a class="btn" href="/">返回</a></p>
+    <p id="see">正在准备摄像头…</p>
+  </div>
+</section>
+<section id="over" hidden>
+  <div class="sheet">
+    <h1 id="over-title">跑完啦</h1>
+    <p id="over-body"></p>
+    <div class="row">
+      <button class="sun" id="retry" type="button">再跑一次</button>
+      <a class="btn" href="/">返回</a>
+    </div>
+  </div>
+</section>
+<script type="module" src="/park.js"></script>
+</body>
+</html>

@@ -5,6 +5,11 @@ export const MOVES = {
   lunge: { name: "侧弓步", hint: "向侧边迈一大步，一侧下沉后回到中间", met: 5, lo: 8, hi: 14 },
   slam: { name: "挥臂下砸", hint: "双手举过头顶，再干脆地砸向髋部", met: 6, lo: 10, hi: 20 },
   reach: { name: "举手拉伸", hint: "双手举过头顶，肩膀放松，慢慢呼吸", met: 2.2, lo: 0, hi: 0 },
+  breathe: { name: "站立呼吸", hint: "站直，肋骨放松，慢慢吸气再呼气", met: 1.8, lo: 0, hi: 0 },
+  shift: { name: "重心轻移", hint: "腰不要拧，身体慢慢移向一侧，再回到中间", met: 2.4, lo: 6, hi: 14 },
+  halfsquat: { name: "浅蹲即起", hint: "只坐下一小截，觉得大腿发紧就立刻起来", met: 3.0, lo: 6, hi: 12 },
+  march: { name: "低抬腿", hint: "换腿轻抬，膝盖不用靠近胸口", met: 2.8, lo: 10, hi: 22 },
+  sidestep: { name: "小侧步", hint: "向旁边迈一小步就收回，不要做成弓步", met: 2.6, lo: 6, hi: 12 },
 };
 
 export function buildPlan(rounds) {
@@ -36,6 +41,26 @@ export function buildPlan(rounds) {
 
 export function planSeconds(rounds) {
   return buildPlan(rounds).reduce((sum, segment) => sum + segment.sec + segment.rest, 0);
+}
+
+export function buildCarePlan() {
+  const work = (id, sec, rest, extra = {}) => ({ id, sec, rest, ...MOVES[id], ...extra });
+  const circuit = [
+    work("shift", 35, 15),
+    work("halfsquat", 35, 15),
+    work("march", 35, 15),
+    work("sidestep", 35, 15),
+  ];
+  const plan = [work("breathe", 20, 10, { warmup: true })];
+  for (let round = 0; round < 2; round += 1) {
+    for (const segment of circuit) plan.push({ ...segment, round: round + 1, rounds: 2 });
+  }
+  plan.push(work("breathe", 24, 0, { name: "站立放松", hint: "站直，让呼吸慢下来", cooldown: true }));
+  return plan;
+}
+
+export function careSeconds() {
+  return buildCarePlan().reduce((sum, segment) => sum + segment.sec + segment.rest, 0);
 }
 
 function clamp(value, min, max) {
@@ -79,6 +104,7 @@ export function metrics(pts) {
     wristsHigh: pts.lw[1] < shoulder[1] && pts.rw[1] < shoulder[1],
     wristsAboveNose: pts.lw[1] < pts.nose[1] - 0.01 && pts.rw[1] < pts.nose[1] - 0.01,
     wristsBelowHip: pts.lw[1] > hip[1] + 0.02 && pts.rw[1] > hip[1] + 0.02,
+    hipShift: (hip[0] - (pts.la[0] + pts.ra[0]) / 2) / shoulderW,
   };
 }
 
@@ -219,6 +245,104 @@ const FACTORIES = {
       if (m.wristsAboveNose) return result({ cue: "保持住，慢慢呼吸", quality: 1, holding: true });
       if (m.wristsHigh) return result({ cue: "再举高一点，超过头顶" });
       return result({ cue: "双手举过头顶，身体拉长" });
+    };
+  },
+  breathe() {
+    return (m) => {
+      if (m.depth < 0.3 && !m.wristsAboveNose) {
+        return result({ cue: "站直，慢慢吸气再呼气", holding: true, quality: 1 });
+      }
+      return result({ cue: "先站直，肩膀放松" });
+    };
+  },
+  shift() {
+    let side = 0;
+    return (m) => {
+      if (m.depth > 0.45) return result({ cue: "站直了挪，不要蹲下去" });
+      const atLeft = m.hipShift < -0.32;
+      const atRight = m.hipShift > 0.32;
+      const home = Math.abs(m.hipShift) < 0.14;
+      if ((atLeft || atRight) && side === 0) {
+        side = atLeft ? -1 : 1;
+        return result({ cue: "再慢慢回到中间" });
+      }
+      if (side !== 0 && home) {
+        side = 0;
+        return result({ rep: true, cue: "很好，腰保持住", quality: 1 });
+      }
+      if (side !== 0) return result({ cue: "回到中间" });
+      return result({ cue: "身体轻轻移向一侧" });
+    };
+  },
+  halfsquat() {
+    let down = false;
+    let peak = 0;
+    return (m) => {
+      if (m.depth > 0.55) {
+        down = true;
+        peak = Math.max(peak, m.depth);
+        return result({ cue: "够了，起来，不要再往下" });
+      }
+      if (!down && m.depth > 0.36) {
+        down = true;
+        peak = m.depth;
+        return result({ cue: "到这里就可以起来" });
+      }
+      if (down) {
+        peak = Math.max(peak, m.depth);
+        if (m.depth < 0.22) {
+          const tooDeep = peak > 0.55;
+          const ok = peak >= 0.36 && !tooDeep;
+          down = false;
+          peak = 0;
+          if (tooDeep) return result({ cue: "这次有点深，下次早点起" });
+          return result({ rep: ok, cue: ok ? "很好，腰保持住" : "再浅浅坐一点", quality: ok ? 1 : 0 });
+        }
+        return result({ cue: "慢慢站直" });
+      }
+      return result({ cue: "只坐下一小截，觉得紧就起来" });
+    };
+  },
+  march() {
+    let upL = false;
+    let upR = false;
+    return (m) => {
+      const modest = (lift) => lift > -0.62 && lift < -0.18;
+      const tooHigh = m.kneeLiftL >= -0.18 || m.kneeLiftR >= -0.18;
+      let rep = false;
+      if (modest(m.kneeLiftL) && !upL) {
+        upL = true;
+        rep = true;
+      }
+      if (m.kneeLiftL < -0.82) upL = false;
+      if (modest(m.kneeLiftR) && !upR) {
+        upR = true;
+        rep = true;
+      }
+      if (m.kneeLiftR < -0.82) upR = false;
+      if (tooHigh) return result({ cue: "不用抬那么高", quality: 0 });
+      if (rep) return result({ rep: true, cue: "很好", quality: 1 });
+      return result({ cue: "小幅度换腿，抬到舒服就放下" });
+    };
+  },
+  sidestep() {
+    let wide = false;
+    return (m) => {
+      if (m.depth > 0.42 || m.footSpread > 2.05) {
+        wide = false;
+        return result({ cue: "步子收回来一点，站直" });
+      }
+      const isWide = m.footSpread > 1.5 && m.depth < 0.35;
+      const home = m.footSpread < 1.28;
+      if (isWide) {
+        wide = true;
+        return result({ cue: "再回到中间" });
+      }
+      if (wide && home) {
+        wide = false;
+        return result({ rep: true, cue: "很好", quality: 1 });
+      }
+      return result({ cue: "向侧边迈一小步" });
     };
   },
 };
@@ -419,6 +543,42 @@ export function demoPose(id, time, cx = 0.5) {
       rw: [cx + 0.08, 0.1],
     });
   }
+  if (id === "halfsquat") {
+    const depth = Math.sin(((time % 2.8) / 2.8) * Math.PI);
+    const shoY = mix(0.26, 0.32, depth);
+    return skeleton({
+      cx,
+      shoY,
+      hipY: mix(0.48, 0.545, depth),
+      kneeY: 0.68,
+      noseY: shoY - 0.08,
+      ankleY: 0.9,
+    });
+  }
+  if (id === "shift") {
+    const pose = skeleton({ cx });
+    const lean = Math.sin((time / 2.2) * Math.PI * 2) * 0.09;
+    for (const key of ["nose", "ls", "rs", "le", "re", "lw", "rw", "lh", "rh"]) pose[key][0] += lean;
+    return pose;
+  }
+  if (id === "march") {
+    const phase = time % 1.2;
+    const left = phase < 0.6;
+    const lift = Math.sin(((phase % 0.6) / 0.6) * Math.PI);
+    const raised = mix(0.7, 0.575, lift);
+    return skeleton({
+      cx,
+      kneeLy: left ? raised : 0.7,
+      kneeRy: left ? 0.7 : raised,
+      ankleLy: left ? mix(0.88, 0.78, lift) : 0.88,
+      ankleRy: left ? 0.88 : mix(0.88, 0.78, lift),
+    });
+  }
+  if (id === "sidestep") {
+    const side = Math.sin(((time % 2.4) / 2.4) * Math.PI);
+    return skeleton({ cx, footW: mix(0.11, 0.175, side), hipW: 0.1, shoW: 0.16 });
+  }
+  if (id === "breathe") return standPose(cx);
   return standPose(cx);
 }
 

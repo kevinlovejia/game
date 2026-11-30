@@ -209,7 +209,14 @@ function createHandler(certPem, info) {
       const file = safeFile(visionDir, url.pathname.replace("/mediapipe", ""));
       if (file && fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file);
     } else {
-    const pages = { "/": secure ? "/go.html" : "/tv.html", "/go": "/go.html", "/phone": "/phone.html" };
+    const pages = {
+      "/": secure ? "/go.html" : "/hub.html",
+      "/burn": "/tv.html",
+      "/care": "/care.html",
+      "/park": "/park.html",
+      "/go": "/go.html",
+      "/phone": "/phone.html",
+    };
     let rel = pages[url.pathname] || url.pathname;
       const file = safeFile(publicDir, rel);
       if (file && fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file);
