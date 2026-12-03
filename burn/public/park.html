@@ -58,6 +58,7 @@ h1 {
 .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 #boot { position: fixed; left: 24px; bottom: 20px; color: #ffc56b; }
 #mute { position: fixed; right: 22px; bottom: 18px; z-index: 3; pointer-events: auto; }
+.pose-pick { outline: 3px solid #fff6ee; box-shadow: 0 0 0 6px rgba(255, 197, 107, 0.95); }
 .help { color: #f3e2d0; font-size: 15px; }
 </style>
 <script type="importmap">
@@ -78,6 +79,7 @@ h1 {
     <h1>跳跳林</h1>
     <p class="sub">暮城狂飙</p>
     <p class="help">站着是刹车，手脚跑起来才给油。跳一下放氮气，蹲下拉手刹漂移，身体左右换道，去吃加速和氮气。</p>
+    <p class="help">界面上身体左右移动切换，跳一下确认。没有手机时用左右方向键和空格。</p>
     <p class="help" id="see">正在等手机摄像头。没有手机时，按住 W 给油，松开就是刹车。</p>
     <div class="row">
       <button type="button" id="start">开始游戏</button>
@@ -95,6 +97,7 @@ h1 {
     <div class="stat"><span>操控</span><i><b id="bar-grip"></b></i><em></em></div>
     <div class="stat"><span>漂移</span><i><b id="bar-drift"></b></i><em></em></div>
     <div class="stat"><span>氮气</span><i><b id="bar-nitro"></b></i><em></em></div>
+    <p class="help">左右换车，跳一下就开这辆。再往旁边一下可以开关声音。</p>
     <button type="button" id="confirm">就开这辆</button>
   </div>
   <div class="arrows">
@@ -133,6 +136,7 @@ h1 {
     <p id="result-body"></p>
     <p id="result-time"></p>
     <p id="result-best"></p>
+    <p class="help">左右切换，跳一下确认。</p>
     <div class="row">
       <button type="button" id="again">再跑一场</button>
       <button type="button" id="change" class="ghost">换一辆车</button>

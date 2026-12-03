@@ -1,3 +1,4 @@
+import { createChooser } from "./pose-menu.js";
 import {
   buildPlan,
   createCounter,
@@ -13,6 +14,7 @@ import {
 } from "./logic.js";
 
 const $ = (id) => document.getElementById(id);
+const menu = createChooser();
 const params = new URLSearchParams(location.search);
 const FAST = params.has("fast");
 
@@ -236,7 +238,31 @@ async function pumpFrames() {
   }
 }
 
+function burnChoices() {
+  const items = [];
+  const add = (el, key) => { if (el) items.push({ key, el }); };
+  if (!$("view-setup").hidden) {
+    add(document.querySelector("#view-setup .back"), "back");
+    $("mode").querySelectorAll("button").forEach((el) => add(el, `mode-${el.dataset.mode}`));
+    $("rounds").querySelectorAll("button").forEach((el) => add(el, `rounds-${el.dataset.rounds}`));
+    $("weights").querySelectorAll("button").forEach((el, i) => add(el, `weight-${i}-${el.dataset.dir}`));
+    add($("start"), "start");
+    add($("demo"), "demo");
+    add($("full"), "full");
+  } else if (!$("view-done").hidden) {
+    add($("again"), "again");
+    add($("home"), "home");
+  } else if (!$("view-play").hidden && state.manualPause) {
+    add($("sound"), "sound");
+    add($("pause"), "pause");
+    add($("skip"), "skip");
+    add($("end"), "end");
+  }
+  return items;
+}
+
 function acceptPeople(list, now) {
+  menu.feed(list);
   const matched = matchPlayers(list, state.mode);
   state.raw = matched;
   state.filtered = matched.map((person, index) => smoothPerson(state.filtered[index], person, 0.5));
@@ -599,6 +625,10 @@ function loop(now) {
     drawScene($("preview"), state.targets.length ? state.targets : [null], false);
   }
   tick(dt, now);
+  const choosing = !$("view-setup").hidden || !$("view-done").hidden || (!$("view-play").hidden && state.manualPause);
+  menu.setEnabled(choosing);
+  menu.setItems(burnChoices());
+  menu.step(dt);
   requestAnimationFrame(loop);
 }
 
@@ -637,6 +667,7 @@ $("home").addEventListener("click", () => {
   statusLine();
 });
 window.addEventListener("keydown", (event) => {
+  if (menu.keydown(event)) return;
   if (event.code === "Space" && !$("view-play").hidden) {
     event.preventDefault();
     $("pause").click();

@@ -30,12 +30,13 @@ a.card span { display: block; margin-top: 6px; font-size: 18px; line-height: 1.4
 .qrbox img { width: 100%; max-width: 280px; display: block; }
 .qrbox ol { margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
 .qrbox p { word-break: break-all; color: #8d7364; }
+.pose-pick { outline: 3px solid #fff6ee; box-shadow: 0 0 0 6px rgba(255, 197, 107, 0.95); }
 </style>
 </head>
 <body>
 <p style="letter-spacing:0.14em;color:#ffb15a">同一部手机 · 三个玩法</p>
 <h1>今天玩哪个</h1>
-<p class="lead">摄像头还是那一台。选好之后，画面留在电视上。</p>
+<p class="lead">摄像头还是那一台。选好之后，画面留在电视上。身体左右移动切换玩法，跳一下进入。没有手机时用左右方向键和空格。</p>
 <div class="layout">
   <div class="cards">
     <a class="card burn" href="/burn">
@@ -62,6 +63,22 @@ a.card span { display: block; margin-top: 6px; font-size: 18px; line-height: 1.4
   </div>
 </div>
 <script type="module">
+import { openRoom } from "./room.js";
+import { createChooser } from "./pose-menu.js";
+
+const menu = createChooser();
+const cards = [...document.querySelectorAll("a.card")];
+menu.setEnabled(true);
+menu.setItems(cards.map((el) => ({ key: el.getAttribute("href"), el })));
+openRoom({ onPeople: (people) => menu.feed(people) });
+window.addEventListener("keydown", (event) => menu.keydown(event));
+let last = performance.now();
+function loop(now) {
+  menu.step(Math.min(0.05, (now - last) / 1000));
+  last = now;
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 fetch("/api/info").then((res) => res.json()).then((info) => {
   document.getElementById("qr").src = info.qr;
   document.getElementById("url").textContent = info.goPage;

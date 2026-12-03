@@ -146,6 +146,7 @@ a.back { color: var(--ember-2); text-decoration: none; }
 .col h2 { font-size: 28px; margin-bottom: 8px; }
 .move-list { list-style: none; padding: 0; margin: 8px 0 0; line-height: 1.7; color: var(--muted); }
 .again { margin-top: 28px; display: flex; gap: 12px; }
+.pose-pick { outline: 3px solid #fff6ee; box-shadow: 0 0 0 6px rgba(255, 177, 90, 0.95); }
 
 @media (max-width: 980px) {
   #view-setup, .stage { grid-template-columns: 1fr; }
@@ -176,6 +177,7 @@ a.back { color: var(--ember-2); text-decoration: none; }
     </div>
     <p class="sound-note">声音从这台笔记本出来，把系统音量打开。电视左边出现的人是玩家一。</p>
     <p id="see">正在准备识别模型…</p>
+    <p class="safe">左右移动切换选项，跳一下确认。训练进行时不抢动作，先暂停再选按钮。</p>
   </div>
   <div class="side">
     <canvas id="preview"></canvas>

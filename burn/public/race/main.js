@@ -11,6 +11,7 @@ import { createFX, dofShader, speedShader } from "./fx.js";
 import { createRace, formatTime } from "./sim.js";
 import { drawLimbs, openRoom } from "../room.js";
 import { matchPlayers, metrics } from "../logic.js";
+import { createChooser } from "../pose-menu.js";
 
 const BEST_KEY = "tiaotiaolin-best-time";
 const CONFETTI_COLORS = ["#ff5a1f", "#ffd166", "#7ae582", "#64d2ff", "#c77dff", "#fff4d6", "#ff6b9a"];
@@ -48,11 +49,13 @@ const drive = {
   squat: false,
   label: "站着 · 刹车",
 };
+const menu = createChooser();
 
 openRoom({
   onPeople(list) {
     drive.people = list;
     drive.fresh = true;
+    menu.feed(list);
   },
   onStatus(room) {
     drive.phone = room.phone;
@@ -60,8 +63,8 @@ openRoom({
     const see = $("see");
     if (see) {
       see.textContent = room.phone
-        ? "手机已连上。站着是刹车，跑起来给油，跳放氮气，蹲下漂移，身体左右换道。"
-        : "还没看到手机。也可以用键盘：按住 W 给油，松开刹车，空格氮气，下键漂移，左右换道。";
+        ? "手机已连上。菜单里左右移动切换，跳一下确认。开赛后站着刹车，跑起来给油。"
+        : "还没看到手机。菜单用左右方向键切换，空格确认。开赛后按住 W 给油，松开刹车。";
     }
   },
 });
@@ -510,6 +513,10 @@ function tick(time) {
     }
   }
 
+  const choosing = mode === "menu" || mode === "select" || mode === "result";
+  menu.setEnabled(choosing);
+  menu.setItems(parkChoices(), mode === "select" ? `car-${CARS[carIndex].id}` : "");
+  menu.step(dt);
   senseBody(dt);
   const running = mode === "running";
   if (mode === "countdown" || mode === "running" || mode === "finish") {
@@ -583,6 +590,41 @@ function nudge(dir) {
   carIndex = (carIndex + dir + CARS.length) % CARS.length;
   setHero(carIndex);
   renderStats(CARS[carIndex]);
+  menu.selectKey(`car-${CARS[carIndex].id}`);
+}
+
+function parkChoices() {
+  if (mode === "menu") {
+    return [
+      { key: "start", el: $("start") },
+      { key: "back", el: document.querySelector("#menu a.btn") },
+      { key: "mute", el: $("mute") },
+    ];
+  }
+  if (mode === "select") {
+    return [
+      ...CARS.map((car, i) => ({
+        key: `car-${car.id}`,
+        el: $("confirm"),
+        focus() {
+          if (carIndex === i) return;
+          carIndex = i;
+          setHero(i);
+          renderStats(CARS[i]);
+        },
+        activate: confirmCar,
+      })),
+      { key: "mute", el: $("mute") },
+    ];
+  }
+  if (mode === "result") {
+    return [
+      { key: "again", el: $("again") },
+      { key: "change", el: $("change") },
+      { key: "mute", el: $("mute") },
+    ];
+  }
+  return [];
 }
 
 $("start").onclick = beginSelect;
@@ -605,12 +647,9 @@ $("mute").onclick = () => {
 
 window.addEventListener("keydown", (event) => {
   keys.add(event.code);
+  if (menu.keydown(event)) return;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) event.preventDefault();
   if (event.code === "ArrowLeft" || event.code === "KeyA") nudge(-1);
   if (event.code === "ArrowRight" || event.code === "KeyD") nudge(1);
-  if (event.code === "Enter") {
-    if (mode === "menu") beginSelect();
-    else if (mode === "select") confirmCar();
-  }
 });
 window.addEventListener("keyup", (event) => keys.delete(event.code));

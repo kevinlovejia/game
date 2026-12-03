@@ -1,5 +1,6 @@
 import { buildCarePlan, createCounter, demoPose, frameOK, kcalPerSec, matchPlayers, smoothPerson } from "./logic.js";
 import { drawLimbs, openRoom } from "./room.js";
+import { createChooser } from "./pose-menu.js";
 
 const $ = (id) => document.getElementById(id);
 const KG = 70;
@@ -103,7 +104,36 @@ function finish(all) {
   show("done");
 }
 
+const menu = createChooser();
+
+function careChoices() {
+  if (!$("setup").hidden) {
+    return [
+      { key: "home", el: document.querySelector("#setup a.btn") },
+      { key: "start", el: $("start") },
+      { key: "demo", el: $("demo") },
+    ];
+  }
+  if (!$("done").hidden) {
+    const links = [...document.querySelectorAll("#done a.btn")];
+    return [
+      { key: "home", el: links[0] },
+      { key: "again", el: $("again") },
+      { key: "back", el: links[1] },
+    ];
+  }
+  if (!$("play").hidden && state.pause) {
+    return [
+      { key: "pause", el: $("pause") },
+      { key: "skip", el: $("skip") },
+      { key: "end", el: $("end") },
+    ];
+  }
+  return [];
+}
+
 function onPeople(list, now) {
+  menu.feed(list);
   if (state.demo) return;
   const person = matchPlayers(list, 1)[0];
   state.person = smoothPerson(state.person, person, 0.45);
@@ -183,7 +213,12 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   tick(dt, now);
+  const choosing = !$("setup").hidden || !$("done").hidden || (!$("play").hidden && state.pause);
+  menu.setEnabled(choosing);
+  menu.setItems(careChoices());
+  menu.step(dt);
   requestAnimationFrame(loop);
 }
+window.addEventListener("keydown", (event) => menu.keydown(event));
 requestAnimationFrame(loop);
 void room;
