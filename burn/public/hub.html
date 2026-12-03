@@ -30,13 +30,20 @@ a.card span { display: block; margin-top: 6px; font-size: 18px; line-height: 1.4
 .qrbox img { width: 100%; max-width: 280px; display: block; }
 .qrbox ol { margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
 .qrbox p { word-break: break-all; color: #8d7364; }
-.pose-pick { outline: 3px solid #fff6ee; box-shadow: 0 0 0 6px rgba(255, 197, 107, 0.95); }
+.pose-pick {
+  outline: 3px solid #fff8ec; outline-offset: 6px;
+  box-shadow: 0 0 0 8px rgba(255, 196, 92, 0.35), 0 0 24px 6px rgba(255, 186, 72, 0.9);
+  animation: pose-halo 1s ease-in-out infinite;
+}
+@keyframes pose-halo {
+  50% { outline-offset: 11px; box-shadow: 0 0 0 14px rgba(255, 210, 120, 0.18), 0 0 36px 12px rgba(255, 196, 92, 0.55); }
+}
 </style>
 </head>
 <body>
 <p style="letter-spacing:0.14em;color:#ffb15a">同一部手机 · 三个玩法</p>
 <h1>今天玩哪个</h1>
-<p class="lead">摄像头还是那一台。选好之后，画面留在电视上。身体左右移动切换玩法，跳一下进入。没有手机时用左右方向键和空格。</p>
+<p class="lead">摄像头还是那一台。选好之后，画面留在电视上。左手或右手横着一扫就能换玩法，跳一下进入。没有手机时用左右方向键和空格。</p>
 <div class="layout">
   <div class="cards">
     <a class="card burn" href="/burn">

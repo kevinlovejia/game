@@ -122,13 +122,6 @@ function careChoices() {
       { key: "back", el: links[1] },
     ];
   }
-  if (!$("play").hidden && state.pause) {
-    return [
-      { key: "pause", el: $("pause") },
-      { key: "skip", el: $("skip") },
-      { key: "end", el: $("end") },
-    ];
-  }
   return [];
 }
 
@@ -213,7 +206,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   tick(dt, now);
-  const choosing = !$("setup").hidden || !$("done").hidden || (!$("play").hidden && state.pause);
+  const choosing = !$("setup").hidden || !$("done").hidden;
   menu.setEnabled(choosing);
   menu.setItems(careChoices());
   menu.step(dt);

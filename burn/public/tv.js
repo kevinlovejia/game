@@ -252,11 +252,6 @@ function burnChoices() {
   } else if (!$("view-done").hidden) {
     add($("again"), "again");
     add($("home"), "home");
-  } else if (!$("view-play").hidden && state.manualPause) {
-    add($("sound"), "sound");
-    add($("pause"), "pause");
-    add($("skip"), "skip");
-    add($("end"), "end");
   }
   return items;
 }
@@ -625,7 +620,7 @@ function loop(now) {
     drawScene($("preview"), state.targets.length ? state.targets : [null], false);
   }
   tick(dt, now);
-  const choosing = !$("view-setup").hidden || !$("view-done").hidden || (!$("view-play").hidden && state.manualPause);
+  const choosing = !$("view-setup").hidden || !$("view-done").hidden;
   menu.setEnabled(choosing);
   menu.setItems(burnChoices());
   menu.step(dt);
