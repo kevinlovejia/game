@@ -261,17 +261,17 @@ function frameCamera(dt, time) {
     smoothFov = 50;
   } else {
     const player = race.player();
-    const heading = player ? player.heading : baseYaw;
+    const heading = player ? track.frame(player.racePos).yaw : baseYaw;
     const hx = Math.sin(heading);
     const hz = Math.cos(heading);
-    const back = 7.4;
-    desired.set(target.x - hx * back + shake.x, target.y + 2.45 + shake.y, target.z - hz * back);
-    look.set(target.x + hx * 6, target.y + 0.85, target.z + hz * 6);
+    const back = 6.6;
+    desired.set(target.x - hx * back + shake.x, target.y + 2.35 + shake.y, target.z - hz * back);
+    look.set(target.x + hx * 18, target.y + 0.7, target.z + hz * 18);
     const speedMs = player ? player.speed : 0;
     const nitro = player?.nitroOn ? 1 : 0;
     smoothFov = THREE.MathUtils.damp(smoothFov, 56 + (speedMs / 70) * 12 + nitro * 10, 4, dt);
   }
-  const blend = spinning ? 1 - Math.pow(0.01, dt) : 1 - Math.pow(0.0008, dt);
+  const blend = spinning ? 1 - Math.pow(0.01, dt) : 1 - Math.exp(-dt * 12);
   camera.position.lerp(desired, Math.min(1, blend));
   camera.lookAt(look);
   camera.fov = smoothFov;

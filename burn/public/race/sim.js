@@ -142,24 +142,11 @@ export function createRace(track, scene) {
   }
 
   function integrate(car, dt, control, time) {
-    let steer = control.steer ?? 0;
-    if (!car.ai && control.lane != null) {
-      steer = THREE.MathUtils.clamp((control.lane * LANE - car.lateral) * 0.55, -1, 1);
-    }
     const driftHeld = control.drift;
     const nitroHeld = control.nitro;
     const gas = car.ai ? 1 : THREE.MathUtils.clamp(control.throttle ?? 0, 0, 1);
-    const frame = track.frame(car.racePos);
-    const slip = Math.abs(wrapAngle(car.heading - frame.yaw));
-    car.slip = slip;
     car.drift = driftHeld && car.speed > 16;
-    car.steerVisual = steer;
-    const assist = (car.drift ? 0.1 : 0.72) * (0.32 + car.spec.grip * 0.85);
-    car.heading += wrapAngle(frame.yaw - car.heading) * assist * dt;
-    const yawRate = (car.drift ? 2.25 : 1.32)
-      * (0.78 + (car.drift ? car.spec.drift * 0.48 : car.spec.grip * 0.18))
-      * (1.08 - Math.min(car.speed, 72) / 150);
-    car.heading += steer * yawRate * dt;
+    car.slip = car.drift ? 0.42 : 0;
 
     car.justNitro = false;
     if (nitroHeld && car.nitro > 0.02 && car.speed > 8) {
@@ -168,34 +155,15 @@ export function createRace(track, scene) {
       car.nitro = Math.max(0, car.nitro - dt * (0.3 - car.spec.nitro * 0.1));
     } else {
       car.nitroOn = false;
-      const refill = 0.035 + (car.drift && slip > 0.16 ? 0.11 * car.spec.drift : 0);
+      const refill = 0.035 + (car.drift ? 0.11 * car.spec.drift : 0);
       car.nitro = Math.min(1, car.nitro + dt * refill);
     }
-
-    const pose = track.pose(car.racePos, car.lateral);
-    const hx = Math.sin(car.heading);
-    const hz = Math.cos(car.heading);
-    const proj = track.project(pose.pos.x + hx * car.speed * dt, pose.pos.z + hz * car.speed * dt, car.hint);
-    let next = car.racePos - track.wrap(car.racePos) + track.wrap(proj.dist);
-    if (next - car.racePos > track.length * 0.5) next -= track.length;
-    if (car.racePos - next > track.length * 0.5) next += track.length;
-    car.racePos = next;
-    car.lateral = proj.lateral;
-    car.hint = proj.index;
-    if (!car.ai && control.lane != null) {
-      const want = control.lane * LANE;
-      car.lateral += (want - car.lateral) * Math.min(1, dt * 5.5);
-      car.steerVisual = THREE.MathUtils.clamp((want - car.lateral) * 0.5, -1, 1);
-    }
-    car.scrape = Math.abs(car.lateral) > track.limit;
-    if (car.scrape) car.lateral = Math.sign(car.lateral) * track.limit;
 
     if (car.boost > 0) car.boost = Math.max(0, car.boost - dt);
     let top = Math.min(MAX_SPEED, (car.spec.kmh / 3.6) * (car.nitroOn ? 1 + car.spec.nitro * 0.09 : 1));
     if (car.boost > 0) top = Math.min(MAX_SPEED, top * 1.1);
-    const corner = Math.min(1, slip / 0.5);
-    let target = top * (1 - corner * (0.64 - car.spec.grip * 0.38));
-    if (car.drift) target *= 0.9;
+    let target = top;
+    if (car.drift) target *= 0.86;
     if (car.ai) {
       const player = cars[0];
       const gap = car.racePos - player.racePos;
@@ -211,8 +179,29 @@ export function createRace(track, scene) {
     if (!car.ai && gas < 0.2) car.speed = Math.max(0, car.speed - 28 * dt);
     else if (car.speed < target) car.speed = Math.min(target, car.speed + accel * dt);
     else car.speed = Math.max(target, car.speed - 16 * dt);
-    if (car.scrape) car.speed = Math.max(!car.ai && gas < 0.2 ? 0 : 8, car.speed - 24 * dt);
+
+    if (!car.ai && control.lane != null) {
+      const want = control.lane * LANE;
+      car.lateral += (want - car.lateral) * Math.min(1, dt * 6);
+      car.steerVisual = THREE.MathUtils.clamp((want - car.lateral) * 0.55, -1, 1);
+    } else {
+      const steer = THREE.MathUtils.clamp(control.steer ?? 0, -1, 1);
+      car.lateral += steer * 8 * dt;
+      car.steerVisual = steer;
+    }
+    car.scrape = Math.abs(car.lateral) > track.limit;
+    if (car.scrape) {
+      car.lateral = Math.sign(car.lateral) * track.limit;
+      car.speed = Math.max(!car.ai && gas < 0.2 ? 0 : 8, car.speed - 24 * dt);
+    }
     car.speed = Math.min(car.speed, MAX_SPEED);
+
+    const along = car.drift ? 0.78 : 1;
+    car.racePos += car.speed * dt * along;
+    car.hint = track.indexAt(car.racePos);
+    const road = track.frame(car.racePos);
+    const wantHeading = road.yaw + car.steerVisual * (car.drift ? 0.7 : 0.28);
+    car.heading += wrapAngle(wantHeading - car.heading) * Math.min(1, dt * 8);
     place(car);
     car.view.update(dt, {
       speed: car.speed,
@@ -224,16 +213,11 @@ export function createRace(track, scene) {
   }
 
   function aiInput(car, time) {
-    const now = track.frame(car.racePos);
-    const ahead = track.frame(car.racePos + 16 + car.ai.skill * 10);
-    const signed = now.right.x * ahead.tan.x + now.right.z * ahead.tan.z;
-    let steer = THREE.MathUtils.clamp(signed * 3.4, -1, 1);
-    const line = Math.sin(car.racePos * 0.012 + car.ai.phase) * 1.5;
-    steer += THREE.MathUtils.clamp((line - car.lateral) * 0.2, -0.4, 0.4);
-    steer += Math.sin(time * 1.7 + car.ai.phase) * (1 - car.ai.skill) * 0.2;
-    const drift = Math.abs(signed) > 0.2 && car.speed > 30 && car.ai.skill > 0.78;
-    const nitro = car.nitro > 0.7 && Math.abs(signed) < 0.1;
-    return { steer, drift, nitro, throttle: 1 };
+    const line = Math.sin(car.racePos * 0.01 + car.ai.phase) * 2.4;
+    const steer = THREE.MathUtils.clamp((line - car.lateral) * 0.45, -1, 1);
+    const nitro = car.nitro > 0.8;
+    return { steer, drift: false, nitro, throttle: 1 };
+    void time;
   }
 
   return {
