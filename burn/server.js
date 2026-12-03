@@ -15,6 +15,7 @@ const publicDir = path.join(root, "public");
 const modelDir = path.join(root, "models");
 const certDir = path.join(root, "certs");
 const visionDir = path.join(root, "node_modules", "@mediapipe", "tasks-vision");
+const threeDir = path.join(root, "node_modules", "three");
 const modelFile = path.join(modelDir, "pose_landmarker_lite.task");
 const modelUrl =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
@@ -207,6 +208,9 @@ function createHandler(certPem, info) {
       if (file && fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file);
     } else if (url.pathname.startsWith("/mediapipe/")) {
       const file = safeFile(visionDir, url.pathname.replace("/mediapipe", ""));
+      if (file && fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file);
+    } else if (url.pathname.startsWith("/three/")) {
+      const file = safeFile(threeDir, url.pathname.slice("/three/".length));
       if (file && fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file);
     } else {
     const pages = {

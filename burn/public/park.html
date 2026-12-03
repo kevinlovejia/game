@@ -3,59 +3,133 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>跳跳林</title>
+<title>跳跳林 · 暮城狂飙</title>
 <style>
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #2a2340; }
-body { background: #143028; }
-button, a { font: inherit; border: 0; cursor: pointer; text-decoration: none; }
-#menu, #over {
-  position: fixed; inset: 0; display: grid; place-items: center;
-  background: linear-gradient(#8fd6ff, #fff4c8 70%);
-}
-.sheet { width: min(760px, 92vw); text-align: center; }
-h1 { font-size: 84px; margin: 0; letter-spacing: -0.05em; }
-p { font-size: 22px; }
-.row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #140c08; color: #fff6ee; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+#view { position: fixed; inset: 0; }
+#view canvas { display: block; width: 100%; height: 100%; }
+.screen { position: fixed; inset: 0; pointer-events: none; }
+.screen button, .screen a { pointer-events: auto; }
 button, a.btn {
-  background: #fff; color: #2a2340; border-radius: 999px; padding: 14px 22px; font-size: 22px; font-weight: 700;
-  box-shadow: 0 8px 0 #e2b15a;
+  font: inherit; color: #2a160c; background: #ffc56b; border: 0; border-radius: 999px;
+  padding: 14px 26px; font-weight: 800; font-size: 20px; cursor: pointer; text-decoration: none;
 }
-button.sun { background: #ffb703; }
-canvas { display: block; width: 100%; height: 100%; }
-#hud {
-  position: fixed; left: 16px; right: 16px; top: 12px; display: flex; justify-content: space-between;
-  font-size: 28px; font-weight: 700; pointer-events: none; text-shadow: 0 2px 0 #fff;
+button.ghost { background: transparent; color: #fff6ee; border: 1px solid rgba(255,246,238,0.35); }
+.kicker { letter-spacing: 0.28em; font-size: 14px; color: #ffc56b; margin: 0 0 8px; }
+h1 {
+  margin: 0; font-size: clamp(72px, 9vw, 124px); line-height: 0.88; letter-spacing: -0.06em;
+  background: linear-gradient(180deg, #fff 10%, #ffd89a 55%, #ff7a3c);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+.sub { font-size: 28px; margin: 10px 0 18px; color: #ffe7c4; }
+#menu .sheet, #select .panel, #load .card, #result .card {
+  position: absolute; left: 48px; bottom: 48px; width: min(460px, calc(100vw - 96px));
+  text-shadow: 0 8px 28px rgba(0,0,0,0.35);
+}
+#select .panel { top: 36px; bottom: auto; }
+.flavor { color: #f3e2d0; line-height: 1.45; min-height: 3.2em; }
+.stat { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; margin: 8px 0; font-size: 14px; }
+.stat i { display: block; height: 7px; border-radius: 99px; background: rgba(255,246,238,0.16); }
+.stat b { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffb15a, #fff1cc); }
+.arrows { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+.arrows button { width: 64px; height: 64px; border-radius: 50%; font-size: 32px; padding: 0; }
+#load { display: grid; place-items: center; }
+#load .card { position: static; width: min(520px, 86vw); text-align: center; }
+.track { height: 8px; border-radius: 99px; background: rgba(255,246,238,0.16); overflow: hidden; margin: 18px 0; }
+#load-bar { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff7a3c, #ffe7c4); }
+#hud { padding: 22px 28px; display: flex; justify-content: space-between; align-items: flex-start; }
+.speed { font-size: 84px; font-weight: 800; letter-spacing: -0.06em; line-height: 0.8; }
+.speed small { font-size: 18px; letter-spacing: 0.14em; margin-left: 6px; }
+.meta { margin-top: 8px; color: #ffe7c4; font-size: 20px; }
+.nitro { margin-top: 12px; width: 180px; }
+.nitro span { display: block; font-size: 12px; letter-spacing: 0.16em; color: #9fd7ff; }
+.nitro i { display: block; height: 8px; margin-top: 4px; border-radius: 99px; background: rgba(255,255,255,0.15); }
+#nitro-fill { display: block; height: 100%; width: 60%; border-radius: 99px; background: linear-gradient(90deg, #67d7ff, #fff); }
+#mini { width: 150px; height: 150px; border-radius: 50%; background: rgba(12,8,6,0.35); border: 1px solid rgba(255,246,238,0.25); }
+#count { display: grid; place-items: center; }
+#count-num { font-size: 140px; font-weight: 800; letter-spacing: -0.06em; text-shadow: 0 10px 40px rgba(0,0,0,0.45); }
+#result { display: grid; place-items: center; background: linear-gradient(180deg, rgba(12,8,6,0.15), rgba(12,8,6,0.55)); }
+#result .card { position: static; text-align: center; }
+.row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#boot { position: fixed; left: 24px; bottom: 20px; color: #ffc56b; }
+#mute { position: fixed; right: 22px; bottom: 18px; z-index: 3; pointer-events: auto; }
+.help { color: #f3e2d0; font-size: 15px; }
 </style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/three/build/three.module.js",
+    "three/addons/": "/three/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
-<canvas id="game"></canvas>
-<div id="hud" hidden></div>
-<section id="menu">
+<div id="view"></div>
+<p id="boot">正在准备暮色…</p>
+<section id="menu" class="screen" hidden>
   <div class="sheet">
+    <p class="kicker">DUSK GRAND PRIX</p>
     <h1>跳跳林</h1>
-    <p>竖着的林间小路，从身后往下看。身体往左，角色就往左。跳过蘑菇，蹲下躲开飞鸟。</p>
+    <p class="sub">暮城狂飙</p>
+    <p class="help">五辆原创超跑，极速都在 250 km/h 以下。谁跑在前面，看怎么过弯、怎么用氮气。</p>
     <div class="row">
-      <button class="sun" id="one" type="button">一个人跑</button>
-      <button id="two" type="button">两个人跑</button>
-      <button id="demo" type="button">先看它们跑</button>
-    </div>
-    <p><a class="btn" href="/">返回</a></p>
-    <p id="see">正在准备摄像头…</p>
-  </div>
-</section>
-<section id="over" hidden>
-  <div class="sheet">
-    <h1 id="over-title">跑完啦</h1>
-    <p id="over-body"></p>
-    <div class="row">
-      <button class="sun" id="retry" type="button">再跑一次</button>
-      <a class="btn" href="/">返回</a>
+      <button type="button" id="start">开始游戏</button>
+      <a class="btn ghost" href="/">返回</a>
     </div>
   </div>
 </section>
-<script type="module" src="/park.js"></script>
+<section id="select" class="screen" hidden>
+  <div class="panel">
+    <p class="kicker" id="car-tag">长鼻楔形</p>
+    <h1 id="car-name" style="font-size:64px">赤霄</h1>
+    <p class="flavor" id="car-flavor"></p>
+    <div class="stat"><span>极速</span><i><b id="bar-kmh"></b></i><em id="kmh"></em></div>
+    <div class="stat"><span>加速</span><i><b id="bar-accel"></b></i><em></em></div>
+    <div class="stat"><span>操控</span><i><b id="bar-grip"></b></i><em></em></div>
+    <div class="stat"><span>漂移</span><i><b id="bar-drift"></b></i><em></em></div>
+    <div class="stat"><span>氮气</span><i><b id="bar-nitro"></b></i><em></em></div>
+    <button type="button" id="confirm">就开这辆</button>
+  </div>
+  <div class="arrows">
+    <button type="button" id="prev" aria-label="上一辆">‹</button>
+    <button type="button" id="next" aria-label="下一辆">›</button>
+  </div>
+</section>
+<section id="load" class="screen" hidden>
+  <div class="card">
+    <p class="kicker">赛道加载</p>
+    <h1 style="font-size:64px">暮城</h1>
+    <div class="track"><span id="load-bar"></span></div>
+    <p id="load-step">擦亮车漆</p>
+    <p class="help">方向键或 A D 转向，按住下方向键或 Shift 漂移，空格氮气。油门不用踩。</p>
+  </div>
+</section>
+<section id="hud" class="screen" hidden>
+  <div>
+    <div class="speed"><span id="speed">0</span><small>KM/H</small></div>
+    <div class="meta">第 <span id="lap">1 / 3</span> 圈 · 名次 <span id="place">1 / 4</span></div>
+    <div class="nitro"><span>NITRO</span><i><b id="nitro-fill"></b></i></div>
+  </div>
+  <canvas id="mini" width="150" height="150"></canvas>
+</section>
+<section id="count" class="screen" hidden>
+  <div id="count-num">3</div>
+</section>
+<section id="result" class="screen" hidden>
+  <div class="card">
+    <p class="kicker">冲线</p>
+    <h1 id="result-title" style="font-size:84px">第一名</h1>
+    <p id="result-body"></p>
+    <div class="row">
+      <button type="button" id="again">再跑一场</button>
+      <button type="button" id="change" class="ghost">换一辆车</button>
+    </div>
+  </div>
+</section>
+<button type="button" id="mute" class="ghost">声音开</button>
+<script type="module" src="/race/main.js"></script>
 </body>
 </html>
