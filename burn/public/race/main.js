@@ -9,6 +9,11 @@ import { ABSOLUTE_MAX_KMH, CARS, buildCar, disposeObject } from "./cars.js";
 import { buildTrack } from "./track.js";
 import { createFX, dofShader, speedShader } from "./fx.js";
 import { createRace, formatTime } from "./sim.js";
+import { drawLimbs, openRoom } from "../room.js";
+import { matchPlayers, metrics } from "../logic.js";
+
+const BEST_KEY = "tiaotiaolin-best-time";
+const CONFETTI_COLORS = ["#ff5a1f", "#ffd166", "#7ae582", "#64d2ff", "#c77dff", "#fff4d6", "#ff6b9a"];
 
 const $ = (id) => document.getElementById(id);
 const keys = new Set();
@@ -20,6 +25,46 @@ let loadStart = 0;
 let countStart = 0;
 let audio = null;
 let muted = false;
+let confetti = [];
+let pickupText = "";
+let pickupUntil = 0;
+const drive = {
+  people: [],
+  phone: false,
+  ready: false,
+  person: null,
+  fresh: false,
+  baseX: null,
+  prevHip: null,
+  lastPose: 0,
+  prevArm: null,
+  prevLeg: null,
+  lane: 0,
+  vote: 0,
+  votes: 0,
+  jumpPulse: 0,
+  jumpLock: 0,
+  motion: 0,
+  squat: false,
+  label: "站着 · 刹车",
+};
+
+openRoom({
+  onPeople(list) {
+    drive.people = list;
+    drive.fresh = true;
+  },
+  onStatus(room) {
+    drive.phone = room.phone;
+    drive.ready = room.ready;
+    const see = $("see");
+    if (see) {
+      see.textContent = room.phone
+        ? "手机已连上。站着是刹车，跑起来给油，跳放氮气，蹲下漂移，身体左右换道。"
+        : "还没看到手机。也可以用键盘：按住 W 给油，松开刹车，空格氮气，下键漂移，左右换道。";
+    }
+  },
+});
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
@@ -239,15 +284,156 @@ function frameCamera(dt, time) {
   speed.uniforms.flash.value = fx.flashAmount();
 }
 
+function readBest() {
+  try {
+    const value = Number(localStorage.getItem(BEST_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeBest(seconds) {
+  try { localStorage.setItem(BEST_KEY, String(seconds)); } catch { /* 浏览器不允许时只显示这一次 */ }
+}
+
+function burstConfetti() {
+  confetti = Array.from({ length: 220 }, () => ({
+    x: Math.random(),
+    y: -0.15 - Math.random() * 0.8,
+    vx: (Math.random() - 0.5) * 0.55,
+    vy: 0.18 + Math.random() * 0.55,
+    spin: Math.random() * Math.PI,
+    spinV: (Math.random() - 0.5) * 9,
+    w: 7 + Math.random() * 8,
+    h: 10 + Math.random() * 12,
+    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+  }));
+  $("confetti").hidden = false;
+}
+
+function stepConfetti(dt) {
+  const canvas = $("confetti");
+  if (!confetti.length) return;
+  if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  confetti.forEach((piece) => {
+    piece.x += piece.vx * dt;
+    piece.y += piece.vy * dt;
+    piece.vy += 0.42 * dt;
+    piece.spin += piece.spinV * dt;
+    ctx.save();
+    ctx.translate(piece.x * canvas.width, piece.y * canvas.height);
+    ctx.rotate(piece.spin);
+    ctx.fillStyle = piece.color;
+    ctx.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
+    ctx.restore();
+  });
+  if (confetti.every((piece) => piece.y > 1.15)) {
+    confetti = [];
+    canvas.hidden = true;
+  }
+}
+
+function senseBody(dt) {
+  drive.jumpPulse = Math.max(0, drive.jumpPulse - dt);
+  drive.jumpLock = Math.max(0, drive.jumpLock - dt);
+  const person = matchPlayers(drive.people || [], 1)[0];
+  drive.person = person;
+  if (!person?.pts || !metrics(person.pts)) {
+    drive.motion = Math.max(0, drive.motion - dt * 1.4);
+    drive.squat = false;
+    if (drive.motion < 0.2 && drive.jumpPulse <= 0 && !drive.squat) drive.label = "站着 · 刹车";
+    return;
+  }
+  const pts = person.pts;
+  const body = metrics(pts);
+  const hipX = (pts.lh[0] + pts.rh[0]) / 2;
+  const hipY = (pts.lh[1] + pts.rh[1]) / 2;
+  if (!drive.fresh) {
+    drive.motion = Math.max(0, drive.motion - dt * 0.25);
+  } else {
+    drive.fresh = false;
+    const now = performance.now();
+    const poseDt = Math.max(0.05, drive.lastPose ? (now - drive.lastPose) / 1000 : 0.1);
+    drive.lastPose = now;
+    if (drive.baseX == null) {
+      drive.baseX = hipX;
+      drive.prevHip = hipY;
+      drive.prevArm = [pts.lw[0], pts.lw[1], pts.rw[0], pts.rw[1]];
+      drive.prevLeg = [pts.la[0], pts.la[1], pts.ra[0], pts.ra[1]];
+    } else {
+      const dx = hipX - drive.baseX;
+      let vote = 0;
+      if (dx < -0.06) vote = -1;
+      else if (dx > 0.06) vote = 1;
+      if (vote === drive.vote) drive.votes += 1;
+      else {
+        drive.vote = vote;
+        drive.votes = 1;
+      }
+      if (drive.votes >= 3) drive.lane = vote;
+      const arm = Math.hypot(pts.lw[0] - drive.prevArm[0], pts.lw[1] - drive.prevArm[1])
+        + Math.hypot(pts.rw[0] - drive.prevArm[2], pts.rw[1] - drive.prevArm[3]);
+      const leg = Math.hypot(pts.la[0] - drive.prevLeg[0], pts.la[1] - drive.prevLeg[1])
+        + Math.hypot(pts.ra[0] - drive.prevLeg[2], pts.ra[1] - drive.prevLeg[3]);
+      drive.prevArm = [pts.lw[0], pts.lw[1], pts.rw[0], pts.rw[1]];
+      drive.prevLeg = [pts.la[0], pts.la[1], pts.ra[0], pts.ra[1]];
+      const jogging = arm > 0.018 && leg > 0.018;
+      drive.motion = jogging ? Math.min(1, drive.motion + 0.5) : Math.max(0, drive.motion - 0.4);
+      const rise = (drive.prevHip - hipY) / poseDt;
+      drive.prevHip = hipY;
+      drive.squat = body.depth > 0.4;
+      if (rise > 0.62 && !drive.squat && drive.jumpLock <= 0) {
+        drive.jumpPulse = 0.32;
+        drive.jumpLock = 0.58;
+      }
+    }
+  }
+  if (drive.squat) drive.label = "下蹲 · 漂移";
+  else if (drive.jumpPulse > 0) drive.label = "起跳 · 氮气";
+  else if (drive.motion > 0.5) drive.label = "跑起来 · 给油";
+  else drive.label = "站着 · 刹车";
+}
+
+function keyboardDriving() {
+  return ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft", "ShiftRight"]
+    .some((code) => keys.has(code));
+}
+
 function inputState() {
-  let steer = 0;
-  if (keys.has("ArrowLeft") || keys.has("KeyA")) steer -= 1;
-  if (keys.has("ArrowRight") || keys.has("KeyD")) steer += 1;
-  return {
-    steer,
-    drift: keys.has("ArrowDown") || keys.has("KeyS") || keys.has("ShiftLeft") || keys.has("ShiftRight"),
-    nitro: keys.has("Space"),
-  };
+  const left = keys.has("ArrowLeft") || keys.has("KeyA");
+  const right = keys.has("ArrowRight") || keys.has("KeyD");
+  if (left) drive.lane = -1;
+  else if (right) drive.lane = 1;
+  const useKeys = keyboardDriving() || !drive.person;
+  const command = useKeys
+    ? {
+      lane: drive.lane,
+      throttle: keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0,
+      drift: keys.has("ArrowDown") || keys.has("KeyS") || keys.has("ShiftLeft") || keys.has("ShiftRight"),
+      nitro: keys.has("Space"),
+    }
+    : {
+      lane: drive.lane,
+      throttle: drive.motion > 0.5 ? 1 : 0,
+      drift: drive.squat,
+      nitro: drive.jumpPulse > 0.02,
+    };
+  drive.command = command;
+  return command;
+}
+
+function drawBody() {
+  const canvas = $("body");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (drive.person) drawLimbs(ctx, drive.person, "#ffb15a", { x: 0, y: 0, w: canvas.width, h: canvas.height });
 }
 
 function updateHud() {
@@ -257,7 +443,19 @@ function updateHud() {
   $("lap").textContent = `${race.lapOf(player)} / 3`;
   $("place").textContent = `${race.placeOf(player)} / ${race.cars.length}`;
   $("nitro-fill").style.width = `${Math.round(player.nitro * 100)}%`;
+  const act = $("act");
+  if (act) {
+    const command = drive.command || { throttle: 0, drift: false, nitro: false };
+    const manual = keyboardDriving() || !drive.person;
+    const bits = manual
+      ? [command.throttle ? "给油" : "刹车", command.drift ? "漂移" : "", command.nitro ? "氮气" : ""].filter(Boolean)
+      : [drive.label];
+    if (player.boost > 0) bits.push("加速中");
+    if (pickupText && performance.now() < pickupUntil) bits.push(pickupText);
+    act.textContent = bits.join(" · ");
+  }
   fillMini();
+  drawBody();
 }
 
 const loadSteps = ["擦亮车漆", "点亮霓虹和路灯", "把夕阳对上高楼", "赛道检查完毕"];
@@ -285,18 +483,34 @@ function tick(time) {
     track.setStartLights(left > 0 ? "ready" : "go");
     if (countT >= 3.35) {
       mode = "running";
+      drive.baseX = null;
+      drive.prevHip = null;
       show("hud");
     }
   } else if (mode === "running") {
     const player = race.player();
     if (player && race.finished(player)) {
       mode = "finish";
-      $("result-title").textContent = race.placeOf(player) === 1 ? "第一名" : `第 ${race.placeOf(player)} 名`;
-      $("result-body").textContent = `${player.spec.name} · ${formatTime(race.time())} · 三圈暮城`;
+      const time = race.time();
+      const prev = readBest();
+      const beaten = prev == null || time < prev - 0.009;
+      if (beaten) writeBest(time);
+      const best = beaten ? time : prev;
+      const place = race.placeOf(player);
+      $("result-title").textContent = beaten ? "新纪录" : (place === 1 ? "第一名" : `第 ${place} 名`);
+      $("result-body").textContent = `${player.spec.name} · 第 ${place} 名`;
+      $("result-time").textContent = `本次 ${formatTime(time)}`;
+      $("result-best").textContent = `纪录 ${formatTime(best)}`;
+      if (beaten) burstConfetti();
+      else {
+        confetti = [];
+        $("confetti").hidden = true;
+      }
       show("result");
     }
   }
 
+  senseBody(dt);
   const running = mode === "running";
   if (mode === "countdown" || mode === "running" || mode === "finish") {
     race.update(dt, inputState(), running, now);
@@ -311,6 +525,11 @@ function tick(time) {
     ring.visible = false;
   }
   const player = race.player();
+  if (player?.picked) {
+    pickupText = player.picked === "boost" ? "吃到加速" : "氮气补上了";
+    pickupUntil = performance.now() + 1200;
+    player.picked = "";
+  }
   if (player?.justNitro) fx.burstNitro();
   if (player?.scrape && running) fx.scrape();
   fx.update(dt, race.cars);
@@ -320,6 +539,7 @@ function tick(time) {
   if (mode === "running") updateHud();
   updateAudio(player?.speed || (hero ? 8 : 0), player?.nitroOn);
   if (mode !== "countdown" && mode !== "running") track.setStartLights("idle");
+  stepConfetti(dt);
   composer.render();
   requestAnimationFrame(tick);
 }
@@ -340,6 +560,8 @@ function beginSelect() {
 
 function confirmCar() {
   ensureAudio();
+  confetti = [];
+  $("confetti").hidden = true;
   if (hero) {
     scene.remove(hero.group);
     disposeObject(hero.group);

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { ABSOLUTE_MAX_KMH, CARS, buildCar, disposeObject } from "./cars.js";
 
 const MAX_SPEED = ABSOLUTE_MAX_KMH / 3.6;
+const LANE = 3.35;
 
 function wrapAngle(angle) {
   let value = angle;
@@ -19,10 +20,49 @@ function shuffle(list) {
   return copy;
 }
 
+function makePickup(kind) {
+  const color = kind === "boost" ? 0xffb703 : 0x67d7ff;
+  const group = new THREE.Group();
+  const gem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.48, 0),
+    new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 1.8,
+      roughness: 0.25,
+      metalness: 0.35,
+      toneMapped: false,
+    }),
+  );
+  group.add(gem);
+  return group;
+}
+
 export function createRace(track, scene) {
   const cars = [];
+  let items = [];
   let elapsed = 0;
   let startedAt = 0;
+
+  function clearItems() {
+    items.forEach((item) => {
+      scene.remove(item.mesh);
+      disposeObject(item.mesh);
+    });
+    items = [];
+  }
+
+  function scatterItems() {
+    clearItems();
+    const lanes = [-1, 0, 1];
+    for (let dist = 46; dist < track.length * 3 - 36; dist += 52) {
+      const lane = lanes[Math.floor(Math.random() * lanes.length)];
+      const kind = Math.random() < 0.62 ? "boost" : "nitro";
+      const mesh = makePickup(kind);
+      scene.add(mesh);
+      items.push({ dist, lane, kind, mesh, taken: false });
+    }
+  }
 
   function clear() {
     while (cars.length) {
@@ -30,6 +70,7 @@ export function createRace(track, scene) {
       scene.remove(car.view.group);
       disposeObject(car.view.group);
     }
+    clearItems();
   }
 
   function place(car) {
@@ -68,10 +109,46 @@ export function createRace(track, scene) {
       cars.push(car);
       place(car);
     });
+    scatterItems();
     elapsed = 0;
   }
 
-  function integrate(car, dt, steer, driftHeld, nitroHeld, time) {
+  function layoutItems(dt) {
+    items.forEach((item) => {
+      if (item.taken) {
+        item.mesh.visible = false;
+        return;
+      }
+      const pose = track.pose(item.dist, item.lane * LANE);
+      item.mesh.visible = true;
+      item.mesh.position.copy(pose.pos);
+      item.mesh.position.y = 1.05 + Math.sin(elapsed * 4 + item.dist) * 0.12;
+      item.mesh.rotation.y += dt * 2.2;
+    });
+  }
+
+  function collect(car) {
+    car.picked = "";
+    for (const item of items) {
+      if (item.taken) continue;
+      if (Math.abs(car.racePos - item.dist) > 3.4) continue;
+      if (Math.abs(car.lateral - item.lane * LANE) > 1.7) continue;
+      item.taken = true;
+      item.mesh.visible = false;
+      if (item.kind === "boost") car.boost = 2.6;
+      else car.nitro = Math.min(1, car.nitro + 0.5);
+      car.picked = item.kind;
+    }
+  }
+
+  function integrate(car, dt, control, time) {
+    let steer = control.steer ?? 0;
+    if (!car.ai && control.lane != null) {
+      steer = THREE.MathUtils.clamp((control.lane * LANE - car.lateral) * 0.55, -1, 1);
+    }
+    const driftHeld = control.drift;
+    const nitroHeld = control.nitro;
+    const gas = car.ai ? 1 : THREE.MathUtils.clamp(control.throttle ?? 0, 0, 1);
     const frame = track.frame(car.racePos);
     const slip = Math.abs(wrapAngle(car.heading - frame.yaw));
     car.slip = slip;
@@ -105,10 +182,17 @@ export function createRace(track, scene) {
     car.racePos = next;
     car.lateral = proj.lateral;
     car.hint = proj.index;
+    if (!car.ai && control.lane != null) {
+      const want = control.lane * LANE;
+      car.lateral += (want - car.lateral) * Math.min(1, dt * 5.5);
+      car.steerVisual = THREE.MathUtils.clamp((want - car.lateral) * 0.5, -1, 1);
+    }
     car.scrape = Math.abs(car.lateral) > track.limit;
     if (car.scrape) car.lateral = Math.sign(car.lateral) * track.limit;
 
+    if (car.boost > 0) car.boost = Math.max(0, car.boost - dt);
     let top = Math.min(MAX_SPEED, (car.spec.kmh / 3.6) * (car.nitroOn ? 1 + car.spec.nitro * 0.09 : 1));
+    if (car.boost > 0) top = Math.min(MAX_SPEED, top * 1.1);
     const corner = Math.min(1, slip / 0.5);
     let target = top * (1 - corner * (0.64 - car.spec.grip * 0.38));
     if (car.drift) target *= 0.9;
@@ -119,18 +203,22 @@ export function createRace(track, scene) {
       else if (gap < -28) target *= 1.04;
       target *= 0.97;
     }
+    if (!car.ai) target *= 0.2 + 0.8 * gas;
     let accel = (10 + car.spec.accel * 16) * (car.nitroOn ? 1 + car.spec.nitro * 0.5 : 1);
+    if (car.boost > 0) accel *= 1.55;
     if (car.ai) accel *= 0.94;
-    if (car.speed < target) car.speed = Math.min(target, car.speed + accel * dt);
+    else accel *= 0.3 + 0.7 * gas;
+    if (!car.ai && gas < 0.2) car.speed = Math.max(0, car.speed - 28 * dt);
+    else if (car.speed < target) car.speed = Math.min(target, car.speed + accel * dt);
     else car.speed = Math.max(target, car.speed - 16 * dt);
-    if (car.scrape) car.speed = Math.max(8, car.speed - 24 * dt);
+    if (car.scrape) car.speed = Math.max(!car.ai && gas < 0.2 ? 0 : 8, car.speed - 24 * dt);
     car.speed = Math.min(car.speed, MAX_SPEED);
     place(car);
     car.view.update(dt, {
       speed: car.speed,
-      steer,
+      steer: car.steerVisual,
       nitro: car.nitroOn ? car.nitro + 0.4 : 0,
-      brake: driftHeld,
+      brake: driftHeld || (!car.ai && gas < 0.2),
     });
     void time;
   }
@@ -145,7 +233,7 @@ export function createRace(track, scene) {
     steer += Math.sin(time * 1.7 + car.ai.phase) * (1 - car.ai.skill) * 0.2;
     const drift = Math.abs(signed) > 0.2 && car.speed > 30 && car.ai.skill > 0.78;
     const nitro = car.nitro > 0.7 && Math.abs(signed) < 0.1;
-    return { steer, drift, nitro };
+    return { steer, drift, nitro, throttle: 1 };
   }
 
   return {
@@ -155,6 +243,7 @@ export function createRace(track, scene) {
     player: () => cars[0],
     update(dt, input, running, time) {
       if (!cars.length) return;
+      layoutItems(dt);
       if (!running) {
         cars.forEach((car) => {
           car.view.update(dt, { speed: 0, steer: 0, nitro: 0, brake: false });
@@ -165,11 +254,10 @@ export function createRace(track, scene) {
       if (!startedAt) startedAt = time;
       elapsed += dt;
       cars.forEach((car) => {
-        if (car.ai) {
-          const ai = aiInput(car, time);
-          integrate(car, dt, ai.steer, ai.drift, ai.nitro, time);
-        } else {
-          integrate(car, dt, input.steer, input.drift, input.nitro, time);
+        if (car.ai) integrate(car, dt, aiInput(car, time), time);
+        else {
+          integrate(car, dt, input, time);
+          collect(car);
         }
       });
     },
